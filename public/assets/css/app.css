@@ -2008,3 +2008,478 @@ main:has(> .perfil-fisico-form, > .perfil-avaliacao-form),
     border-color: #ae6763;
     color: #ffb4ad;
 }
+
+/* =========================================
+   MOVI+ - INTERFACE DA SESSÃO DE TREINO
+   ========================================= */
+
+.treino-sessao .sessao-cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 24px 0 12px;
+}
+
+.treino-sessao .sessao-cabecalho h1 {
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 6px 0 0;
+    color: #ffffff;
+    font-size: clamp(28px, 4vw, 38px);
+}
+
+.treino-sessao .sessao-categoria {
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    font-weight: 700;
+    color: #9ca7b5;
+}
+
+.treino-sessao .sessao-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: rgba(101, 217, 160, 0.10);
+    border: 1px solid rgba(101, 217, 160, 0.25);
+    border-radius: 30px;
+    color: #65d9a0;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.treino-sessao .sessao-status-ponto {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #65d9a0;
+    box-shadow: 0 0 10px #65d9a0;
+}
+
+.treino-sessao .sessao-data {
+    color: #a5adba;
+    font-size: 13px;
+}
+
+.treino-sessao .sessao-cronometro {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 32px 16px;
+    text-align: center;
+    background: linear-gradient(
+        135deg,
+        #1c2928,
+        #1b2029
+    );
+    border: 1px solid rgba(101, 217, 160, 0.25);
+    border-radius: 18px;
+}
+
+.treino-sessao .sessao-rotulo {
+    color: #a5adba;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.treino-sessao .sessao-cronometro strong {
+    color: #65d9a0;
+    font-size: clamp(36px, 7vw, 64px);
+    line-height: 1.2;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+}
+
+.treino-sessao .sessao-cronometro-legenda {
+    color: #a5adba;
+    font-size: 12px;
+}
+
+/* Contadores de progresso da sessão */
+
+.treino-sessao .sessao-contadores {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 16px 0;
+}
+
+.treino-sessao .sessao-contador {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 22px;
+    background: #20252e;
+    border: 1px solid #383f4c;
+    border-radius: 16px;
+    transition: border-color 0.2s ease;
+}
+
+.treino-sessao .sessao-contador:hover {
+    border-color: #65d9a0;
+}
+
+.treino-sessao .sessao-contador-icone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(101, 217, 160, 0.12);
+    color: #65d9a0;
+}
+
+.treino-sessao .sessao-contador strong {
+    color: #ffffff;
+    font-size: 32px;
+    font-weight: 750;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.treino-sessao .sessao-contador span {
+    color: #a5adba;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+/* Adaptação para celulares */
+
+@media (max-width: 480px) {
+    .treino-sessao .sessao-contadores {
+        gap: 10px;
+    }
+
+    .treino-sessao .sessao-contador {
+        padding: 14px;
+    }
+
+    .treino-sessao .sessao-contador strong {
+        font-size: 26px;
+    }
+
+    .treino-sessao .sessao-contador span {
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 340px) {
+    .treino-sessao .sessao-contadores {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* =========================================
+   MOVI+ - CRONÔMETRO DE DESCANSO
+   ========================================= */
+
+.treino-sessao .sessao-descanso {
+    padding: clamp(16px, 3vw, 26px);
+    border-radius: 18px;
+}
+
+.treino-sessao .sessao-descanso-cabecalho {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    list-style: none;
+}
+
+.treino-sessao .sessao-descanso-cabecalho::-webkit-details-marker {
+    display: none;
+}
+
+.treino-sessao .sessao-descanso-cabecalho::after {
+    content: "⌄";
+    margin-left: auto;
+    color: #a5adba;
+    font-size: 24px;
+    transition: transform 0.2s ease;
+}
+
+.treino-sessao .sessao-descanso[open]
+.sessao-descanso-cabecalho::after {
+    transform: rotate(180deg);
+}
+
+.treino-sessao .sessao-descanso-icone {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: rgba(101, 217, 160, 0.12);
+    color: #65d9a0;
+}
+
+.treino-sessao .sessao-descanso-titulo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.treino-sessao .sessao-descanso-titulo strong {
+    font-size: 17px;
+}
+
+.treino-sessao .sessao-descanso-titulo small {
+    font-size: 12px;
+    font-weight: 400;
+    color: #a5adba;
+}
+
+/* Relógio circular */
+
+.treino-sessao .sessao-descanso-relogio {
+    position: relative;
+    width: min(220px, 100%);
+    aspect-ratio: 1;
+    margin: 28px auto;
+    --descanso-cor: #65d9a0;
+}
+
+.treino-sessao .sessao-descanso-circulo {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.treino-sessao .descanso-circulo-fundo {
+    fill: #191e25;
+    stroke: #343c46;
+    stroke-width: 8;
+}
+
+.treino-sessao .descanso-circulo-progresso {
+    fill: none;
+    stroke: var(--descanso-cor);
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    transition: stroke-dashoffset 0.5s linear,
+                stroke 0.2s ease;
+}
+
+.treino-sessao .sessao-descanso-centro {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.treino-sessao .sessao-descanso-centro span {
+    font-size: 11px;
+    color: #a5adba;
+    letter-spacing: 2px;
+}
+
+.treino-sessao .sessao-descanso-centro strong {
+    font-size: clamp(24px, 5vw, 42px);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    color: #ffffff;
+}
+
+.treino-sessao .sessao-descanso-centro small {
+    color: var(--descanso-cor);
+    font-size: 13px;
+}
+
+/* Estados do cronômetro */
+
+.treino-sessao [data-rest-visual][data-state="paused"] {
+    --descanso-cor: #eab968;
+}
+
+.treino-sessao [data-rest-visual][data-state="paused"]
+[data-descanso] {
+    color: #eab968;
+}
+
+.treino-sessao [data-rest-visual][data-state="idle"] {
+    --descanso-cor: #a5adba;
+}
+
+.treino-sessao [data-rest-visual][data-state="finished"]
+[data-descanso] {
+    color: #65d9a0;
+}
+
+/* Botões de duração */
+
+.treino-sessao .sessao-descanso-rotulo {
+    color: #a5adba;
+    font-size: 11px;
+    letter-spacing: 1px;
+    font-weight: 700;
+}
+
+.treino-sessao .sessao-descanso-tempos {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.treino-sessao .sessao-descanso-tempos button {
+    min-height: 44px;
+    padding: 8px 4px;
+    background: #303841;
+    color: #ffffff;
+    border: 1px solid #414b57;
+    border-radius: 10px;
+}
+
+.treino-sessao .sessao-descanso-tempos
+button[aria-pressed="true"] {
+    background: #65d9a0;
+    color: #102219;
+    border-color: #65d9a0;
+}
+
+/* Controles personalizados */
+
+.treino-sessao .sessao-descanso-personalizado {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    align-items: end;
+    margin-top: 20px;
+}
+
+.treino-sessao .sessao-descanso-personalizado label {
+    grid-column: 1 / -1;
+}
+
+.treino-sessao .sessao-descanso-personalizado input {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.treino-sessao .sessao-descanso-personalizado button {
+    min-height: 44px;
+    margin: 0;
+}
+
+.treino-sessao button[data-rest-pause] {
+    background: #303841;
+    color: #ffffff;
+    border: 1px solid #414b57;
+}
+
+.treino-sessao button[data-rest-pause][aria-pressed="true"] {
+    background: #55452d;
+    color: #eab968;
+    border-color: #eab968;
+}
+
+.treino-sessao button.sessao-descanso-encerrar {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 12px;
+    background: transparent;
+    color: #ef8585;
+    border: 1px solid #d97070;
+}
+
+.treino-sessao button.sessao-descanso-encerrar:hover {
+    background: rgba(217, 112, 112, 0.12);
+}
+
+/* Configuração do alerta sonoro */
+
+.treino-sessao .sessao-descanso-audio {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #383f4c;
+    color: #a5adba;
+    font-size: 13px;
+}
+
+.treino-sessao button[data-rest-sound] {
+    background: #303841;
+    color: #ffffff;
+    border: 1px solid #414b57;
+    margin: 0;
+    width: auto;
+}
+
+.treino-sessao button[data-rest-sound][aria-pressed="true"] {
+    background: rgba(101, 217, 160, 0.12);
+    color: #65d9a0;
+    border-color: #65d9a0;
+}
+
+.treino-sessao .sessao-descanso-mensagem {
+    text-align: center;
+    color: #65d9a0;
+    font-size: 13px;
+    margin-top: 16px;
+}
+
+/* Responsividade */
+
+@media (max-width: 420px) {
+    .treino-sessao .sessao-descanso-tempos {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .treino-sessao .sessao-descanso-personalizado {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .treino-sessao .descanso-circulo-progresso {
+        transition: none;
+    }
+}
+
+/* Porcentagem do descanso */
+
+.treino-sessao .sessao-descanso-centro
+.sessao-descanso-percentual {
+    color: var(--descanso-cor);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+/* Destaque visual quando o descanso está pausado */
+
+.treino-sessao .sessao-descanso-relogio[data-state="paused"]
+.descanso-circulo-progresso {
+    stroke: #eab968;
+}
+
+.treino-sessao .sessao-descanso-relogio[data-state="paused"]
+.sessao-descanso-centro strong {
+    color: #eab968;
+}
+
+.treino-sessao .sessao-descanso-relogio[data-state="paused"]
+.sessao-descanso-percentual {
+    color: #eab968;
+}
+
+.treino-sessao .sessao-descanso-relogio[data-state="paused"]
+[data-rest-state] {
+    color: #eab968;
+}
