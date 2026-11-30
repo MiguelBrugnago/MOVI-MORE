@@ -130,21 +130,21 @@ final class AnaliseTreinoService
             throw new InvalidArgumentException('O período precisa ter pelo menos um dia.');
         }
         $musculos = $porExercicio = $grupos = $semanas = $volumes = $semRelacao = $revisao = [];
-        foreach ($catalogo as $m) {
-            $musculos[$m['id']] = $m + ['series' => 0, 'diretas' => 0, 'indiretas' => 0, 'estabilizadoras' => 0, 'equivalentes' => 0.0,
+        foreach ($catalogo as $musculo) {
+            $musculos[$musculo['id']] = $musculo + ['series' => 0, 'diretas' => 0, 'indiretas' => 0, 'estabilizadoras' => 0, 'equivalentes' => 0.0,
                 'sessoes' => [], 'dias' => [], 'exercicios' => [], 'volumes' => [], 'semanas' => []];
         }
-        foreach ($relacoes as $r) {
-            $porExercicio[$r['exercicio_id']][] = $r;
+        foreach ($relacoes as $relacao) {
+            $porExercicio[$relacao['exercicio_id']][] = $relacao;
         }
         $total = ['treinos' => count($sessoes), 'series' => 0, 'repeticoes' => null, 'minutos' => 0, 'dias' => []];
-        foreach ($sessoes as $s) {
-            $semana = self::data((int)$s['fim'], 'o-\WW');
+        foreach ($sessoes as $sessao) {
+            $semana = self::data((int)$sessao['fim'], 'o-\WW');
             $semanas[$semana] ??= ['treinos' => 0, 'series' => 0, 'grupos' => []];
             $semanas[$semana]['treinos']++;
             // A duração vem em segundos do MySQL. O conjunto de datas conta apenas um dia mesmo que haja duas sessões nele.
-            $total['minutos'] += (float)$s['duracao'] / 60;
-            $total['dias'][self::data((int)$s['fim'], 'Y-m-d')] = true;
+            $total['minutos'] += (float)$sessao['duracao'] / 60;
+            $total['dias'][self::data((int)$sessao['fim'], 'Y-m-d')] = true;
         }
         foreach ($execucoes as $execucao) {
             $quantidade = (int)$execucao['series'];
@@ -175,11 +175,11 @@ final class AnaliseTreinoService
             }
         }
         // Normaliza os dias treinados para uma frequência média semanal no período.
-        foreach ($musculos as &$m) {
-            $m['frequencia'] = count($m['dias']) * 7 / $dias;
-            $m['grupo_visual'] = $m['grupo'] ?: (MapaMuscular::regioes()[$m['codigo']]['grupo'] ?? 'Não classificado');
+        foreach ($musculos as &$musculo) {
+            $musculo['frequencia'] = count($musculo['dias']) * 7 / $dias;
+            $musculo['grupo_visual'] = $musculo['grupo'] ?: MapaMuscular::grupoDoCatalogo($musculo['codigo']);
         }
-        unset($m);
+        unset($musculo);
         $total['frequencia'] = count($total['dias']) * 7 / $dias;
         // Aqui o numerador conta sessões. Na frequência acima ele conta datas distintas, por isso duas sessões no mesmo dia podem dar médias diferentes.
         $total['sessoes_semana'] = $total['treinos'] * 7 / $dias;
@@ -208,7 +208,7 @@ final class AnaliseTreinoService
         }
     }
 
-    private static function somarVolume(array &$volumes, array $execucao, float $fator = 1.0): void
+    public static function somarVolume(array &$volumes, array $execucao, float $fator = 1.0): void
     {
         // O volume é comparável dentro do mesmo exercício e lado.
         $chave = $execucao['exercicio_id'] . ':' . $execucao['lado'];

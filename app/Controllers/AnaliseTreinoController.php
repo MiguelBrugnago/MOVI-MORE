@@ -12,6 +12,7 @@ use App\Repositories\{TreinoRepository, AnaliseTreinoRepository, VinculoProfissi
 use App\Security\Auth;
 use App\Services\AnaliseTreinoService as Analise;
 use App\Support\Validacao;
+use App\Services\MapaMuscular;
 
 /**
  * Entrega a análise por período, o mapa muscular e a progressão por exercício. Coordena sessão,
@@ -34,49 +35,51 @@ final class AnaliseTreinoController
             if (isset($_GET['aluno'])) {
                 $aluno = Validacao::idOpcional($_GET['aluno']) ?? throw new InvalidArgumentException('Aluno inválido.');
             }
-            $u = $aluno ?? (int)$usuario['id'];
-            $profissional = $u !== (int)$usuario['id'];
+            $usuarioId = $aluno ?? (int)$usuario['id'];
+            $profissional = $usuarioId !== (int)$usuario['id'];
             if ($profissional) {
                 $vinculos = new VinculoProfissionalRepository();
-                if (!$vinculos->autorizado((int)$usuario['id'], $u, 'treinos')) {
+                if (!$vinculos->autorizado((int)$usuario['id'], $usuarioId, 'treinos')) {
                     throw new DomainException('Acesso aos treinos não autorizado.', 403);
                 }
-                $vinculos->registrarLeitura((int)$usuario['id'], $u, 'analise_muscular');
+                $vinculos->registrarLeitura((int)$usuario['id'], $usuarioId, 'analise_muscular');
             }
-            $p = Analise::periodo($_GET);
+            $periodo = Analise::periodo($_GET);
             $exercicio = Validacao::idOpcional($_GET['exercicio'] ?? null);
             $metricaSelecionada = $_GET['metrica'] ?? 'equivalentes';
             if (!in_array($metricaSelecionada, ['equivalentes', 'series', 'diretas', 'indiretas'], true)) {
                 throw new InvalidArgumentException('Métrica inválida.');
             }
             $repo = new AnaliseTreinoRepository(new TreinoRepository(Database::conectar()));
-            $planejamento = $repo->planejamentoExecutado($u, $p['inicio'], $p['fim']);
+            $planejamento = $repo->planejamentoExecutado($usuarioId, $periodo['inicio'], $periodo['fim']);
             $catalogo = $repo->catalogo();
-            $relacoes = $repo->relacoes($u, $p['anterior_inicio'], $p['fim']);
-            $execucoes = $repo->execucoes($u, $p['inicio'], $p['fim']);
-            $dados = Analise::calcular($catalogo, $relacoes, $repo->sessoes($u, $p['inicio'], $p['fim']), $execucoes, $p['dias']);
+            $relacoes = $repo->relacoes($usuarioId, $periodo['anterior_inicio'], $periodo['fim']);
+            $execucoes = $repo->execucoes($usuarioId, $periodo['inicio'], $periodo['fim']);
+            $regioesMapa = MapaMuscular::resumir($catalogo, $relacoes, $execucoes);
+            $gruposMapa = MapaMuscular::equivalentesPorGrupo($catalogo, $relacoes, $execucoes);
+            $dados = Analise::calcular($catalogo, $relacoes, $repo->sessoes($usuarioId, $periodo['inicio'], $periodo['fim']), $execucoes, $periodo['dias']);
             $anterior = Analise::calcular(
                 $catalogo,
                 $relacoes,
-                $repo->sessoes($u, $p['anterior_inicio'], $p['anterior_fim']),
-                $repo->execucoes($u, $p['anterior_inicio'], $p['anterior_fim']),
-                $p['dias']
+                $repo->sessoes($usuarioId, $periodo['anterior_inicio'], $periodo['anterior_fim']),
+                $repo->execucoes($usuarioId, $periodo['anterior_inicio'], $periodo['anterior_fim']),
+                $periodo['dias']
             );
             $opcoes = [];
             foreach ($execucoes as $x) {
                 $opcoes[$x['exercicio_id']] = $x['nome'];
             }
-            $series = $exercicio ? $repo->seriesExercicio($u, $exercicio, $p['inicio'], $p['fim']) : [];
+            $series = $exercicio ? $repo->seriesExercicio($usuarioId, $exercicio, $periodo['inicio'], $periodo['fim']) : [];
             // O repositório busca uma linha além das 500 exibidas para a view poder indicar que há mais resultados.
             $maisSeries = count($series) > 500;
             if ($maisSeries) {
                 array_pop($series);
             }
-            $melhores = $exercicio ? $repo->melhoresPorRepeticoes($u, $exercicio, $p['inicio'], $p['fim']) : [];
+            $melhores = $exercicio ? $repo->melhoresPorRepeticoes($usuarioId, $exercicio, $periodo['inicio'], $periodo['fim']) : [];
             $recordes = [];
             $progressao = [];
             // Cada lado começa com seu melhor resultado anterior ao período. As sessões chegam em ordem de conclusão.
-            $maximos = $exercicio ? array_column($repo->recordeAnterior($u, $exercicio, $p['inicio']), 'carga', 'lado') : [];
+            $maximos = $exercicio ? array_column($repo->recordeAnterior($usuarioId, $exercicio, $periodo['inicio']), 'carga', 'lado') : [];
             foreach ($execucoes as $x) {
                 if ((int)$x['exercicio_id'] !== $exercicio) {
                     continue;

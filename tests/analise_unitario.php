@@ -37,6 +37,9 @@ conferirAnalise(A::comparar(null, 2)['absoluta'] === null && A::comparar(15, 10)
 foreach ([0 => 0, 1 => 1, 5 => 2, 10 => 3, 20 => 4] as $v => $nivel) {
     conferirAnalise(A::nivel($v) === $nivel, 'Limite de cor');
 }
+foreach ([4.5, 9.5, 19.5] as $i => $v) {
+    conferirAnalise(A::nivel($v) === $i + 1, 'Valor fracionário abaixo do corte');
+}
 conferirAnalise(A::nivel(3, [2, 4, 6]) === 2, 'Faixas configuráveis');
 $catalogo = [];
 foreach ([1 => 'peitoral_maior', 2 => 'triceps_braquial', 3 => 'reto_abdominal', 4 => 'soleo'] as $id => $codigo) {
@@ -62,7 +65,61 @@ $v = A::calcular($catalogo, $relacoes, $s, [$x], 7);
 conferirAnalise(count($v['semRelacao']) === 1 && !$v['volumes'] && $v['total']['repeticoes'] === null, 'Ausência não vira zero');
 $v = A::calcular($catalogo, [], [], [], 7);
 conferirAnalise($v['total']['treinos'] === 0 && count($v['musculos']) === 4, 'Estado vazio');
-foreach ($catalogo as $m) {
-    conferirAnalise(MapaMuscular::chave($m) === $m['codigo'], 'Fallback SVG por código');
+$catalogoMapa = [
+    ['id' => 1, 'codigo' => 'gastrocnemio'],
+    ['id' => 2, 'codigo' => 'soleo'],
+    ['id' => 3, 'codigo' => 'deltoide'],
+    ['id' => 4, 'codigo' => 'trapezio'],
+    ['id' => 5, 'codigo' => 'gluteo_maximo'],
+];
+$relacoesMapa = [];
+foreach ([1 => 'secundario', 2 => 'primario', 3 => 'primario', 4 => 'primario', 5 => 'estabilizador'] as $id => $papel) {
+    $relacoesMapa[] = ['exercicio_id' => 1, 'musculo_id' => $id, 'papel' => $papel];
 }
-echo "OK: períodos, cálculo muscular, cores, nulos, comparação e mapeamento.\n";
+$relacoesMapa[] = ['exercicio_id' => 2, 'musculo_id' => 2, 'papel' => 'secundario'];
+$execucoes = [array_replace($x, ['exercicio_id' => 1, 'series' => 3, 'volume' => 60]),
+    array_replace($x, ['exercicio_id' => 2, 'series' => 2])];
+$mapa = MapaMuscular::resumir($catalogoMapa, $relacoesMapa, $execucoes);
+$grupos = MapaMuscular::equivalentesPorGrupo($catalogoMapa, $relacoesMapa, $execucoes);
+conferirAnalise($mapa['soleo']['diretas'] === 3 && $mapa['soleo']['indiretas'] === 2
+    && $mapa['soleo']['equivalentes'] === 4.0 && $mapa['gastrocnemio']['equivalentes'] === 1.5,
+    'Sóleo e gastrocnêmio têm métricas próprias');
+conferirAnalise($grupos['Panturrilhas'] === 4.0 && $grupos['Ombros'] === 3.0 && $grupos['Trapézio'] === 3.0,
+    'Resumo pelo maior fator, com registros genéricos incluídos apenas no grupo');
+conferirAnalise(count($mapa['soleo']['dias']) === 1 && $mapa['gastrocnemio']['volumes']['1:conjunto']['volume'] === 30.0,
+    'Frequência por data e volume regional ponderado por exercício e lado');
+conferirAnalise($mapa === MapaMuscular::resumir($catalogoMapa, array_reverse($relacoesMapa), $execucoes), 'Ordem das relações');
+conferirAnalise($mapa['gluteo_maximo']['series'] === 3 && $mapa['gluteo_maximo']['equivalentes'] === 0.0, 'Estabilizador registrado');
+foreach (['deltoide_anterior', 'deltoide_lateral', 'deltoide_posterior', 'trapezio_superior', 'trapezio_medio', 'trapezio_inferior'] as $porcao) {
+    conferirAnalise($mapa[$porcao]['series'] === 0, 'Relação genérica não altera as séries de ' . $porcao);
+}
+$vazio = MapaMuscular::resumir($catalogoMapa, $relacoesMapa, []);
+$contornos = require dirname(__DIR__) . '/app/Views/treinos/contornos_mapa.php';
+conferirAnalise(array_keys($contornos) === array_keys($vazio) && array_sum(array_column($vazio, 'series')) === 0,
+    'Mapa vazio com geometria para cada região');
+foreach (MapaMuscular::REGIOES as $regiao => [$nome, $codigos]) {
+    conferirAnalise(!empty($contornos[$regiao]['segmentos']) && in_array($contornos[$regiao]['vista'], ['frente', 'costas'], true),
+        'Contorno de ' . $nome);
+    conferirAnalise($codigos || isset(MapaMuscular::MUSCULOS_INTEIROS[$regiao]), 'Associação de ' . $nome);
+    foreach ($codigos as $codigo) {
+        $resultado = MapaMuscular::resumir([['id' => 1, 'codigo' => $codigo]], [$relacoesMapa[0]], $execucoes);
+        conferirAnalise($resultado[$regiao]['indiretas'] === 3 && array_sum(array_column($resultado, 'series')) === 3, $codigo);
+    }
+}
+$catalogo = [];
+foreach (['peitoral_maior', 'peitoral_menor', 'reto_abdominal', 'obliquo_externo', 'obliquo_interno'] as $id => $codigo) {
+    $catalogo[] = ['id' => $id, 'codigo' => $codigo];
+}
+$relacoes = [];
+foreach (['primario', 'secundario', 'primario', 'secundario', 'secundario'] as $id => $papel) {
+    $relacoes[] = ['exercicio_id' => 1, 'musculo_id' => $id, 'papel' => $papel];
+}
+$quatroSeries = [array_replace($execucoes[0], ['series' => 4])];
+$mapa = MapaMuscular::resumir($catalogo, $relacoes, $quatroSeries);
+$grupos = MapaMuscular::equivalentesPorGrupo($catalogo, $relacoes, $quatroSeries);
+conferirAnalise($grupos['Peitoral'] === 4.0 && $mapa['peitoral_clavicular']['series'] === 0
+    && $mapa['peitoral_esternocostal']['series'] === 0, 'Peitoral sem porção identificada só entra no grupo');
+conferirAnalise($grupos['Abdômen'] === 4.0 && $mapa['reto_abdominal']['diretas'] === 4
+    && $mapa['obliquos']['indiretas'] === 4 && $mapa['obliquos']['equivalentes'] === 2.0,
+    'Reto abdominal e oblíquos independentes, sem duplicação por contorno ou por músculo associado');
+echo "OK: períodos, cálculo muscular, cores, nulos, comparação e agrupamento regional.\n";

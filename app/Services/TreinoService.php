@@ -266,35 +266,35 @@ final class TreinoService
      */
     public function iniciar(int $u, array $p): int
     {
-        $id = RegistroTreino::numero($p['rotina_id'] ?? null, 1, 2147483647);
-        return $this->db->transacao(function () use ($u, $id, $p) {
+        $rotinaId = RegistroTreino::numero($p['rotina_id'] ?? null, 1, 2147483647);
+        return $this->db->transacao(function () use ($u, $rotinaId, $p) {
             // O bloqueio antecede a busca do treino ativo para que duas abas não iniciem sessões simultâneas da mesma conta.
             $this->db->bloquearUsuario($u);
-            $r = $id ? $this->db->rotina($id, $u, true) : null;
-            if ($id && (!$r || !$r['ativa'] || $r['modelo_profissional'])) {
+            $rotina = $rotinaId ? $this->db->rotina($rotinaId, $u, true) : null;
+            if ($rotinaId && (!$rotina || !$rotina['ativa'] || $rotina['modelo_profissional'])) {
                 throw new DomainException('Rotina indisponível.', 404);
             }
             if ($ativo = $this->db->ativo($u)) {
                 return (int)$ativo['id'];
             }
-            $nome = $r['nome'] ?? RegistroTreino::texto($p['nome'] ?? null, 150) ?? 'Treino livre';
-            $t = $this->db->iniciarTreino($u, $id, $nome);
-            if ($id) {
+            $nome = $rotina['nome'] ?? RegistroTreino::texto($p['nome'] ?? null, 150) ?? 'Treino livre';
+            $treinoId = $this->db->iniciarTreino($u, $rotinaId, $nome);
+            if ($rotinaId) {
                 // O treino guarda as metas da rotina como estavam no início da sessão.
-                $series = $this->db->series($id, true);
-                foreach ($this->db->itens($id, true) as $x) {
-                    $item = $this->db->inserir('treino_exercicio', ['treino_id' => $t, 'nome_snapshot' => $x['nome']] + array_intersect_key($x, array_flip(['exercicio_id', 'ordem', 'descanso_segundos', 'grupo', 'observacao'])));
-                    foreach ($series[$x['id']] ?? [] as $s) {
+                $series = $this->db->series($rotinaId, true);
+                foreach ($this->db->itens($rotinaId, true) as $exercicioPlanejado) {
+                    $itemTreinoId = $this->db->inserir('treino_exercicio', ['treino_id' => $treinoId, 'nome_snapshot' => $exercicioPlanejado['nome']] + array_intersect_key($exercicioPlanejado, array_flip(['exercicio_id', 'ordem', 'descanso_segundos', 'grupo', 'observacao'])));
+                    foreach ($series[$exercicioPlanejado['id']] ?? [] as $seriePlanejada) {
                         $this->db->inserir('serie', [
-                            'treino_exercicio_id' => $item,
-                            'numero' => $s['numero'],
-                            'tipo' => $s['tipo'],
-                            'metas' => json_encode(RegistroTreino::metas(['tipo' => isset(RegistroTreino::TIPOS[$s['tipo'] ?? '']) ? $s['tipo'] : 'normal'] + $s, $x), JSON_THROW_ON_ERROR)
+                            'treino_exercicio_id' => $itemTreinoId,
+                            'numero' => $seriePlanejada['numero'],
+                            'tipo' => $seriePlanejada['tipo'],
+                            'metas' => json_encode(RegistroTreino::metas(['tipo' => isset(RegistroTreino::TIPOS[$seriePlanejada['tipo'] ?? '']) ? $seriePlanejada['tipo'] : 'normal'] + $seriePlanejada, $exercicioPlanejado), JSON_THROW_ON_ERROR)
                         ]);
                     }
                 }
             }
-            return $t;
+            return $treinoId;
         });
     }
 

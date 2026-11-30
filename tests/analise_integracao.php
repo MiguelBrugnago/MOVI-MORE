@@ -56,8 +56,25 @@ try {
     conferirAnalise((float)$r->melhoresPorRepeticoes($u, $privado, $periodo['inicio'], $periodo['fim'])[0]['carga'] === 20.0, 'Melhor carga por repetição');
     conferirAnalise((float)$r->recordeAnterior($u, $privado, $periodo['inicio'])[0]['carga'] === 15.0, 'Recorde anterior ao intervalo');
     conferirAnalise(!$r->execucoes($u + 1, $periodo['inicio'], $periodo['fim']), 'Proprietário isolado');
-    foreach ($r->catalogo() as $m) {
-        conferirAnalise(MapaMuscular::chave($m) !== null, 'Catálogo sem mapeamento: ' . $m['codigo']);
+    $codigosCatalogo = array_column($r->catalogo(), 'id', 'codigo');
+    $mapeados = [];
+    foreach (MapaMuscular::REGIOES as [$nome, $codigos]) {
+        foreach ($codigos as $codigo) {
+            conferirAnalise(isset($codigosCatalogo[$codigo]), "Código de $nome ausente no catálogo: $codigo");
+            conferirAnalise(!isset($mapeados[$codigo]), "Código associado a mais de uma região: $codigo");
+            $mapeados[$codigo] = true;
+        }
+    }
+    foreach (MapaMuscular::MUSCULOS_INTEIROS as $regiao => $codigo) {
+        conferirAnalise(isset(MapaMuscular::REGIOES[$regiao], $codigosCatalogo[$codigo]) && !isset($mapeados[$codigo]),
+            "Referência do músculo inteiro: $regiao");
+    }
+    $semContorno = array_diff(array_keys($codigosCatalogo), array_keys($mapeados), MapaMuscular::MUSCULOS_INTEIROS);
+    sort($semContorno);
+    conferirAnalise($semContorno === ['iliopsoas', 'peitoral_menor', 'supraespinal', 'transverso_abdomen', 'vasto_intermedio'],
+        'Somente músculos profundos sem contorno ou projeção no mapa');
+    foreach ($codigosCatalogo as $id) {
+        conferirAnalise(isset($dados['musculos'][$id]), 'Detalhe individual preservado');
     }
     // Segunda sessão e exercício sem associação: mantém total sem inventar estímulo.
     $sem = $db->inserir('exercicio', ['usuario_id' => $u, 'codigo' => uniqid('sem_'), 'nome' => 'Sem músculos', 'descricao' => '', 'grupo_muscular_id' => $ex['grupo_muscular_id'], 'tipo_registro_id' => $ex['tipo_registro_id'], 'equipamento_id' => $ex['equipamento_id']]);
