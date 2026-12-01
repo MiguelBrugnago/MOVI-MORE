@@ -144,6 +144,12 @@
     mix-blend-mode: multiply;
 }
 .regiao path { vector-effect: non-scaling-stroke; }
+.fibras-regiao {
+    pointer-events: none;
+    fill: #702515;
+    opacity: var(--intensidade-fibras, 0);
+}
+.regiao:is([data-hover], [aria-current]) { --intensidade-fibras: .62; }
 .regiao.calor-ausente { --opacidade-muscular: 0; }
 .regiao.calor-0 { --opacidade-muscular: .15; }
 .regiao:is([data-hover], [aria-current]) .cor-regiao {
@@ -151,6 +157,7 @@
     fill-opacity: .4;
 }
 @media (hover: hover) {
+    #mapa:not([data-mapa-interativo]) .regiao:hover { --intensidade-fibras: .62; }
     #mapa:not([data-mapa-interativo]) .regiao:hover .cor-regiao {
         fill: var(--mapa-interacao);
         fill-opacity: .4;
@@ -158,6 +165,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
     .cor-regiao { transition: fill 150ms ease, fill-opacity 150ms ease; }
+    .fibras-regiao { transition: opacity 150ms ease; }
 }
 .borda-regiao {
     fill: none;
@@ -170,15 +178,16 @@
     stroke-dasharray: 2 2;
 }
 #mapa .regiao:is(:focus-visible, [data-hover], [aria-current]) .borda-regiao {
-    stroke: #fff;
-    stroke-opacity: .85;
-    stroke-width: 1px;
+    stroke: #ffd2c6;
+    stroke-opacity: .74;
+    stroke-width: .8px;
     stroke-dasharray: none;
 }
 #mapa .regiao[data-regiao="reto_abdominal"]:is(:focus-visible, [data-hover], [aria-current]) .borda-regiao {
     stroke-opacity: .6;
 }
 #mapa .regiao:focus-visible { outline-offset: 2px; }
+#mapa .regiao:focus-visible .borda-regiao { stroke: white; stroke-width: 1px; }
 .mapa-status {
     font-size: .9rem;
     color: var(--movi-texto-secundario);

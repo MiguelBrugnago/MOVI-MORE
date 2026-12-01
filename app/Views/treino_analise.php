@@ -119,6 +119,7 @@ foreach (MapaMuscular::MUSCULOS_INTEIROS as $chave => $codigo) {
     }
 }
 $contornos = require __DIR__ . '/treinos/contornos_mapa.php';
+$fibras = require __DIR__ . '/treinos/fibras_mapa.php';
 ?>
 <div class="mapa-distribuicao">
 <div class="mapa-anatomia">
@@ -155,6 +156,10 @@ $contornos = require __DIR__ . '/treinos/contornos_mapa.php';
         $rotuloRegiao .= ' no músculo inteiro (' . $referencia['nome'] . ')';
     }
 ?>
+<defs>
+    <path id="feixe-<?= $esc($chave) ?>" d="<?= $esc($fibras[$chave]) ?>"/>
+    <mask id="limite-<?= $esc($chave) ?>"><use href="#forma-<?= $esc($chave) ?>" fill="white"/></mask>
+</defs>
 <a href="#regiao-<?= $esc($chave) ?>" aria-label="<?= $esc($rotuloRegiao) ?>" class="regiao <?= $classeCalor($referencia) ?>" data-regiao="<?= $esc($chave) ?>" aria-controls="regiao-<?= $esc($chave) ?>">
 <title><?= $esc($rotuloRegiao) ?></title>
 <defs><g id="forma-<?= $esc($chave) ?>">
@@ -168,6 +173,10 @@ $contornos = require __DIR__ . '/treinos/contornos_mapa.php';
 <mask id="recorte-reto-abdominal"><use href="#forma-reto_abdominal" fill="white"/></mask>
 <?php endif ?></defs>
 <use class="cor-regiao" href="#forma-<?= $esc($chave) ?>"/>
+<g class="fibras-regiao" mask="url(#limite-<?= $esc($chave) ?>)" aria-hidden="true">
+    <use href="#feixe-<?= $esc($chave) ?>"/>
+    <use href="#feixe-<?= $esc($chave) ?>" transform="scale(-1 1)"/>
+</g>
 <?php if ($chave === 'reto_abdominal'): ?><g mask="url(#recorte-reto-abdominal)"><?php endif ?>
 <use class="borda-regiao" href="#forma-<?= $esc($chave) ?>" aria-hidden="true"/>
 <?php if ($chave === 'reto_abdominal'): ?></g><?php endif ?>
