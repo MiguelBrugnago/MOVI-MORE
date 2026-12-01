@@ -74,13 +74,21 @@ class VinculoProfissionalRepository
      */
     public function autorizado(int $profissionalUsuario, int $aluno, string $categoria): bool
     {
-        $s = $this->pdo->prepare("SELECT 1 FROM vinculo_profissional v JOIN profissional p ON p.id=v.profissional_id
-            JOIN usuario u ON u.id=p.usuario_id JOIN usuario a ON a.id=v.aluno_id
-            JOIN permissao_acesso pa ON pa.vinculo_profissional_id=v.id
-            WHERE p.usuario_id=? AND v.aluno_id=? AND v.status='ativo' AND p.ativo=1 AND u.ativo=1 AND a.ativo=1
-            AND pa.categoria_dados=? AND pa.permitido=1 AND pa.revogado_em IS NULL AND pa.concedido_em>=v.iniciado_em");
-        $s->execute([$profissionalUsuario, $aluno, $categoria]);
-        return (bool)$s->fetchColumn();
+        $consulta = $this->pdo->prepare("
+            SELECT 1
+            FROM vinculo_profissional vinculo
+            JOIN profissional ON profissional.id = vinculo.profissional_id
+            JOIN usuario conta_profissional ON conta_profissional.id = profissional.usuario_id
+            JOIN usuario aluno ON aluno.id = vinculo.aluno_id
+            JOIN permissao_acesso permissao ON permissao.vinculo_profissional_id = vinculo.id
+            WHERE profissional.usuario_id = ? AND vinculo.aluno_id = ?
+              AND vinculo.status = 'ativo' AND profissional.ativo = 1
+              AND conta_profissional.ativo = 1 AND aluno.ativo = 1
+              AND permissao.categoria_dados = ? AND permissao.permitido = 1
+              AND permissao.revogado_em IS NULL AND permissao.concedido_em >= vinculo.iniciado_em
+        ");
+        $consulta->execute([$profissionalUsuario, $aluno, $categoria]);
+        return (bool) $consulta->fetchColumn();
     }
 
     /**

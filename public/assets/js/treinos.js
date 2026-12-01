@@ -31,11 +31,11 @@ const format = (seconds, showHours = false) => {
 const now = () => Math.floor(Date.now() / 1000);
 let end = Number(rest?.dataset.descanso ?? 0);
 let paused = 0;
-let restDuration = 0;
-let restPreset = 0;
+let duracaoDescanso = 0;
+let duracaoPredefinida = 0;
 let restFinished = end > 0 && end <= now();
-let restRequest = false;
-let activeRequest = false;
+let enviandoDescanso = false;
+let salvamentoEmAndamento = false;
 let soundEnabled = false;
 let audioContext;
 
@@ -62,24 +62,24 @@ function playRestSound() {
 }
 
 const restKey = family + 'rest-visual';
-function rememberRest() {
+function guardarDuracaoVisual() {
     // A aba guarda apenas a duração visual. O prazo continua vindo do servidor.
-    if (end > now() && restDuration) {
-        setDraft(restKey, { end, duration: restDuration, preset: restPreset });
+    if (end > now() && duracaoDescanso) {
+        guardarRascunho(restKey, { end, duration: duracaoDescanso, preset: duracaoPredefinida });
     } else {
-        removeDraft(restKey);
+        removerRascunho(restKey);
     }
 }
 
 /** Atualiza os relógios a partir dos instantes absolutos e anuncia o fim do descanso uma única vez. */
-function tick() {
+function atualizarRelogios() {
     const current = now();
     if (start) start.textContent = format(current - Number(start.dataset.inicio), true);
     if (!rest) return;
     const remaining = paused || Math.max(0, end - current);
-    if (end && !remaining && !restFinished && !restRequest) {
+    if (end && !remaining && !restFinished && !enviandoDescanso) {
         restFinished = true;
-        rememberRest();
+        guardarDuracaoVisual();
         statusRest.textContent = 'Descanso concluído.';
         playRestSound();
     }
@@ -88,19 +88,27 @@ function tick() {
     rest.textContent = clock;
     restSummary.textContent = clock;
 
-    const progress = restDuration ? Math.min(1, remaining / restDuration) : 0;
+    const progress = duracaoDescanso ? Math.min(1, remaining / duracaoDescanso) : 0;
     restRing.style.strokeDashoffset = String(100 * (1 - progress));
-    restPercent.hidden = remaining > 0 && !restDuration;
+    restPercent.hidden = remaining > 0 && !duracaoDescanso;
     restPercent.textContent = `${Math.round(100 * progress)}% restante`;
-    restVisual.dataset.state = paused ? 'paused' : remaining ? 'running' : restFinished ? 'finished' : 'idle';
+    let estadoVisual = 'idle';
+    if (paused) {
+        estadoVisual = 'paused';
+    } else if (remaining) {
+        estadoVisual = 'running';
+    } else if (restFinished) {
+        estadoVisual = 'finished';
+    }
+    restVisual.dataset.state = estadoVisual;
     restState.textContent = { paused: 'Pausado', running: 'Em andamento', finished: 'Concluído', idle: 'Aguardando' }[restVisual.dataset.state];
 
     pauseButton.textContent = paused ? 'Retomar' : 'Pausar';
     pauseButton.disabled = !remaining;
     endButton.disabled = !remaining;
-    restartButton.disabled = !restDuration;
+    restartButton.disabled = !duracaoDescanso;
     for (const button of presets) {
-        button.setAttribute('aria-pressed', String(remaining > 0 && Number(button.value) === restPreset));
+        button.setAttribute('aria-pressed', String(remaining > 0 && Number(button.value) === duracaoPredefinida));
     }
 }
 
@@ -109,7 +117,7 @@ function tick() {
  * @param {HTMLElement|null} [submitter] Botão que identifica a ação escolhida.
  * @param {Object<string,string>} [fields] Campos que substituem os valores do formulário.
  * @returns {Promise<Object>} Resposta JSON do controller, ou rejeição com a mensagem de falha. */
-async function post(form, submitter, fields) {
+async function enviarFormulario(form, submitter, fields) {
     const body = new FormData(form, submitter ?? undefined);
     for (const [key, value] of Object.entries(fields ?? {})) body.set(key, value);
     const response = await fetch(form.action, {
@@ -127,24 +135,24 @@ async function post(form, submitter, fields) {
 }
 
 /** Usa o prazo devolvido pelo servidor. A pausa guarda o restante apenas nesta página. */
-async function setRest(form, seconds, action, preset = 0) {
-    if (activeRequest) {
+async function enviarDescanso(form, seconds, action, preset = 0) {
+    if (salvamentoEmAndamento) {
         statusRest.textContent = 'Aguarde o salvamento atual.';
         return;
     }
-    activeRequest = true;
-    restRequest = true;
+    salvamentoEmAndamento = true;
+    enviandoDescanso = true;
     let message;
     try {
-        const data = await post(form, null, { segundos: String(action === 'pause' ? 0 : seconds) });
+        const data = await enviarFormulario(form, null, { segundos: String(action === 'pause' ? 0 : seconds) });
         end = Number(data.descanso ?? 0);
         paused = action === 'pause' ? seconds : 0;
         restFinished = false;
         if (action === 'start' || action === 'restart') {
-            restDuration = seconds;
-            restPreset = preset;
+            duracaoDescanso = seconds;
+            duracaoPredefinida = preset;
         }
-        rememberRest();
+        guardarDuracaoVisual();
         message = {
             start: 'Descanso iniciado.', restart: 'Descanso reiniciado.', resume: 'Descanso retomado.',
             pause: 'Descanso pausado nesta página.', end: 'Descanso encerrado.',
@@ -152,11 +160,11 @@ async function setRest(form, seconds, action, preset = 0) {
     } catch (error) {
         message = error.message;
     } finally {
-        activeRequest = false;
-        restRequest = false;
+        salvamentoEmAndamento = false;
+        enviandoDescanso = false;
     }
     statusRest.textContent = message;
-    tick();
+    atualizarRelogios();
 }
 
 /** Seleciona somente controles editáveis que participam do rascunho da série. */
@@ -165,7 +173,7 @@ const editable = (form) =>
         (field) => field.name && ['number', 'textarea', 'select-one'].includes(field.type),
     );
 /** Recupera o JSON da aba. Conteúdo inválido ou armazenamento indisponível resulta em null. */
-const getDraft = (key) => {
+const lerRascunho = (key) => {
     try {
         return JSON.parse(sessionStorage.getItem(key) ?? 'null');
     } catch {
@@ -173,7 +181,7 @@ const getDraft = (key) => {
     }
 };
 /** Guarda dados da sessão que podem ser recuperados na mesma aba. */
-const setDraft = (key, values) => {
+const guardarRascunho = (key, values) => {
     try {
         sessionStorage.setItem(key, JSON.stringify(values));
     } catch {
@@ -181,7 +189,7 @@ const setDraft = (key, values) => {
     }
 };
 /** Remove dados locais que não precisam mais ser recuperados. */
-const removeDraft = (key) => {
+const removerRascunho = (key) => {
     try {
         sessionStorage.removeItem(key);
     } catch {
@@ -190,20 +198,20 @@ const removeDraft = (key) => {
 };
 
 if (rest) {
-    const saved = getDraft(restKey);
+    const saved = lerRascunho(restKey);
     if (end > now() && saved?.end === end && Number.isInteger(saved.duration) && saved.duration > 0) {
-        restDuration = saved.duration;
-        restPreset = saved.preset;
+        duracaoDescanso = saved.duration;
+        duracaoPredefinida = saved.preset;
     }
 
     for (const element of [pauseButton, restartButton, soundButton, restState]) element.hidden = false;
     pauseButton.addEventListener('click', () => {
         const form = pauseButton.form;
-        if (paused) return setRest(form, paused, 'resume');
+        if (paused) return enviarDescanso(form, paused, 'resume');
         const remaining = end - now();
-        if (remaining > 0) setRest(form, remaining, 'pause');
+        if (remaining > 0) enviarDescanso(form, remaining, 'pause');
     });
-    restartButton.addEventListener('click', () => setRest(restartButton.form, restDuration, 'restart', restPreset));
+    restartButton.addEventListener('click', () => enviarDescanso(restartButton.form, duracaoDescanso, 'restart', duracaoPredefinida));
     document.querySelectorAll('[data-rest-form]').forEach((form) => {
         form.addEventListener('submit', (event) => {
             event.preventDefault();
@@ -212,7 +220,7 @@ if (rest) {
             const ending = event.submitter === endButton;
             const preset = event.submitter?.hasAttribute('data-rest-preset') ? seconds : 0;
             if (ending || (Number.isInteger(seconds) && seconds >= 1 && seconds <= 86400)) {
-                setRest(form, seconds, ending ? 'end' : 'start', preset);
+                enviarDescanso(form, seconds, ending ? 'end' : 'start', preset);
             }
         });
     });
@@ -241,18 +249,18 @@ if (rest) {
 }
 
 if (start || rest) {
-    tick();
+    atualizarRelogios();
     // O prazo absoluto evita acumular atrasos quando a aba fica em segundo plano.
-    window.setInterval(tick, 500);
-    window.addEventListener('pageshow', tick);
+    window.setInterval(atualizarRelogios, 500);
+    window.addEventListener('pageshow', atualizarRelogios);
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) tick();
+        if (!document.hidden) atualizarRelogios();
     });
 }
 
 /** Liga eventos nos cartões novos ou já existentes e recupera o rascunho de cada série pelo treino, item e série.
  * @param {Document|DocumentFragment} [root=document] Página inicial ou fragmento HTML devolvido pelo servidor. */
-function bindSeries(root = document) {
+function ativarFormulariosDeSerie(root = document) {
     for (const form of root.querySelectorAll('[data-serie-form]')) {
         const key = family + form.dataset.item + ':' + form.dataset.serie;
         const fields = editable(form);
@@ -260,10 +268,16 @@ function bindSeries(root = document) {
         const chave = form.elements.namedItem('chave');
         const card = form.closest('[data-serie-card]');
         const autosave = start && form.dataset.serie !== '0' && card.dataset.estado === 'pendente';
-        let scheduled;
+        let envioAgendado;
         // A comparação usa apenas os valores editáveis para reconhecer alterações feitas durante o envio.
-        const valuesNow = () => Object.fromEntries(fields.map((field) => [field.name, field.value]));
-        const draft = getDraft(key);
+        function lerCamposEditaveis() {
+            const valores = {};
+            for (const campo of fields) {
+                valores[campo.name] = campo.value;
+            }
+            return valores;
+        }
+        const draft = lerRascunho(key);
         if (draft) {
             for (const field of fields) if (typeof draft[field.name] === 'string') field.value = draft[field.name];
             if (chave && /^[a-f0-9]{32}$/.test(draft.chave ?? '')) chave.value = draft.chave;
@@ -271,39 +285,39 @@ function bindSeries(root = document) {
             status.textContent = 'Rascunho recuperado nesta aba. Salve para enviar ao servidor.';
         }
         const store = () => {
-            const values = valuesNow();
+            const values = lerCamposEditaveis();
             if (chave) values.chave = chave.value;
-            setDraft(key, values);
+            guardarRascunho(key, values);
         };
         // Só séries pendentes já existentes têm salvamento automático. Uma série nova aguarda o envio explícito.
-        const savePending = async () => {
+        const salvarRascunhoPendente = async () => {
             if (!form.isConnected || !form.checkValidity()) return;
-            if (activeRequest) {
-                scheduled = window.setTimeout(savePending, 600);
+            if (salvamentoEmAndamento) {
+                envioAgendado = window.setTimeout(salvarRascunhoPendente, 600);
                 return;
             }
-            activeRequest = true;
-            const snapshot = JSON.stringify(valuesNow());
+            salvamentoEmAndamento = true;
+            const valoresEnviados = lerCamposEditaveis();
             status.textContent = 'Salvando rascunho…';
             try {
-                await post(form, null, { estado: 'pendente', modo: 'rascunho' });
+                await enviarFormulario(form, null, { estado: 'pendente', modo: 'rascunho' });
                 // Se houve outra edição durante o envio, a aba ainda precisa do rascunho.
-                if (snapshot === JSON.stringify(valuesNow())) {
-                    removeDraft(key);
+                if (fields.every((campo) => campo.value === valoresEnviados[campo.name])) {
+                    removerRascunho(key);
                     status.textContent = 'Rascunho salvo no treino.';
                 }
             } catch (error) {
                 status.textContent = error.message + ' O rascunho continua nesta aba.';
             } finally {
-                activeRequest = false;
+                salvamentoEmAndamento = false;
             }
         };
         const changed = () => {
             store();
             if (autosave) {
-                window.clearTimeout(scheduled);
+                window.clearTimeout(envioAgendado);
                 // O intervalo depois da última edição evita uma requisição a cada tecla.
-                scheduled = window.setTimeout(savePending, 950);
+                envioAgendado = window.setTimeout(salvarRascunhoPendente, 950);
             }
         };
         form.addEventListener('input', changed);
@@ -318,19 +332,19 @@ function bindSeries(root = document) {
         );
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
-            if (activeRequest) {
+            if (salvamentoEmAndamento) {
                 status.textContent = 'Aguarde o salvamento atual.';
                 return;
             }
-            activeRequest = true;
-            window.clearTimeout(scheduled);
+            salvamentoEmAndamento = true;
+            window.clearTimeout(envioAgendado);
             store();
             status.textContent = 'Salvando…';
             try {
-                const request = post(form, event.submitter);
+                const request = enviarFormulario(form, event.submitter);
                 form.inert = true;
                 const data = await request;
-                removeDraft(key);
+                removerRascunho(key);
                 if (!data.serie) {
                     window.location.reload();
                     return;
@@ -340,7 +354,7 @@ function bindSeries(root = document) {
                 template.innerHTML = data.serie + (data.novaSerie ?? '');
                 const updated = template.content.firstElementChild;
                 updated.open = updated.dataset.estado === 'pendente';
-                bindSeries(template.content);
+                ativarFormulariosDeSerie(template.content);
                 card.replaceWith(template.content);
                 if (totalSeries) {
                     totalSeries.textContent = section.querySelectorAll('[data-serie-card][data-estado="concluida"]').length;
@@ -350,25 +364,25 @@ function bindSeries(root = document) {
                     if (data.descansoIniciado || updatedEnd !== end) {
                         end = updatedEnd;
                         paused = 0;
-                        restDuration = Number(data.descansoIniciado ?? 0);
-                        restPreset = 0;
+                        duracaoDescanso = Number(data.descansoIniciado ?? 0);
+                        duracaoPredefinida = 0;
                         restFinished = !data.descansoIniciado && end > 0 && end <= now();
-                        rememberRest();
+                        guardarDuracaoVisual();
                         if (data.descansoIniciado) statusRest.textContent = 'Descanso iniciado.';
                     }
-                    tick();
+                    atualizarRelogios();
                 }
                 updated.querySelector('summary')?.focus({ preventScroll: true });
             } catch (error) {
                 status.textContent = error.message + ' Seus valores continuam no formulário.';
             } finally {
                 form.inert = false;
-                activeRequest = false;
+                salvamentoEmAndamento = false;
             }
         });
     }
 }
-bindSeries();
+ativarFormulariosDeSerie();
 const confirmation = document.createElement('dialog');
 confirmation.className = 'treino-dialogo';
 confirmation.setAttribute('aria-labelledby', 'treino-dialogo-titulo');

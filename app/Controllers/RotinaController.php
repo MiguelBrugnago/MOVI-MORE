@@ -106,13 +106,13 @@ final class RotinaController
      *
      * Confere a sessão e o token antes de entregar os dados do formulário ao serviço.
      *
-     * @param callable(int):(string|array{url:string,descansoIniciado?:int}) $fn Devolve o destino e, na sessão, os dados da ação.
+     * @param callable(int):(string|array{url:string,descansoIniciado?:int}) $operacao Devolve o destino e, na sessão, os dados da ação.
      * @param string $voltar URL local para retornar após uma falha.
      * @param bool $serie Habilita os fragmentos HTML da série na resposta JSON.
      */
-    private function post(callable $fn, string $voltar, bool $serie = false): void
+    private function post(callable $operacao, string $voltar, bool $serie = false): void
     {
-        $u = $this->usuario();
+        $usuarioId = $this->usuario();
         $token = $_POST['csrf_token'] ?? null;
         if (!is_string($token) || !Csrf::validarToken($token)) {
             $this->erro(403, 'Requisição inválida. Reabra a página e tente novamente.', $voltar);
@@ -120,18 +120,10 @@ final class RotinaController
         }
         try {
             // O callback recebe o ID da sessão. Nas ações de treino, treinos() fornece o serviço separadamente.
-            $resultado = $fn($u);
+            $resultado = $operacao($usuarioId);
             $resposta = is_array($resultado) ? $resultado : ['url' => $resultado];
             if (($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json') {
-                header('Content-Type: application/json; charset=utf-8');
-                $id = (int) filter_input(INPUT_POST, 'treino_id', FILTER_VALIDATE_INT);
-                $atualizado = $id ? $this->repo()->treino($id, $u) : null;
-                // O JavaScript usa a URL e o prazo de descanso como referência; apenas a gravação de série precisa de novo HTML.
-                $resposta['descanso'] = $atualizado['descanso'] ?? null;
-                if ($serie && $atualizado && ($_POST['modo'] ?? null) !== 'rascunho') {
-                    $resposta += $this->fragmentosSerie($atualizado, $u);
-                }
-                echo json_encode($resposta, JSON_THROW_ON_ERROR);
+                $this->enviarRespostaJson($resposta, $usuarioId, $serie);
                 return;
             }
             header('Location: ' . $resposta['url'], true, 303);
@@ -143,6 +135,19 @@ final class RotinaController
             error_log('Persistência do treino: ' . $e->getCode());
             $this->erro(503, 'Não foi possível salvar. Tente novamente em instantes.', $voltar);
         }
+    }
+
+    /** O rascunho confirma a gravação. O envio explícito da série também devolve os cartões atualizados. */
+    private function enviarRespostaJson(array $resposta, int $usuarioId, bool $incluirSerie): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $treinoId = (int) filter_input(INPUT_POST, 'treino_id', FILTER_VALIDATE_INT);
+        $treino = $treinoId ? $this->repo()->treino($treinoId, $usuarioId) : null;
+        $resposta['descanso'] = $treino['descanso'] ?? null;
+        if ($incluirSerie && $treino && ($_POST['modo'] ?? null) !== 'rascunho') {
+            $resposta += $this->fragmentosSerie($treino, $usuarioId);
+        }
+        echo json_encode($resposta, JSON_THROW_ON_ERROR);
     }
 
     /**

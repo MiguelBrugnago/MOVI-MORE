@@ -545,16 +545,23 @@ final class TreinoRepository
      */
     public function series(int $id, bool $rotina): array
     {
-        $tabela = $rotina ? 'rotina' : 'treino';
-        $serie = $rotina ? 'rotina_serie' : 'serie';
-        $resultado = [];
-        foreach (
-            $this->todos("SELECT s.* FROM $serie s JOIN {$tabela}_exercicio x ON x.id=s.{$tabela}_exercicio_id
-            WHERE x.{$tabela}_id=? ORDER BY x.ordem,s.numero", [$id]) as $s
-        ) {
-            $resultado[$s[$tabela . '_exercicio_id']][] = $s;
+        $origem = $rotina ? 'rotina' : 'treino';
+        $tabelaSeries = $rotina ? 'rotina_serie' : 'serie';
+        $tabelaItens = $origem . '_exercicio';
+        $chaveItem = $tabelaItens . '_id';
+        $series = $this->todos("
+            SELECT serie.*
+            FROM $tabelaSeries serie
+            JOIN $tabelaItens item ON item.id = serie.$chaveItem
+            WHERE item.{$origem}_id = ?
+            ORDER BY item.ordem, serie.numero
+        ", [$id]);
+
+        $seriesPorItem = [];
+        foreach ($series as $serie) {
+            $seriesPorItem[$serie[$chaveItem]][] = $serie;
         }
-        return $resultado;
+        return $seriesPorItem;
     }
 
     /**
