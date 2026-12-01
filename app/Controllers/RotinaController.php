@@ -106,7 +106,7 @@ final class RotinaController
      *
      * Confere a sessão e o token antes de entregar os dados do formulário ao serviço.
      *
-     * @param callable(int):string $fn Recebe o ID autenticado e devolve a URL de destino.
+     * @param callable(int):(string|array{url:string,descansoIniciado?:int}) $fn Devolve o destino e, na sessão, os dados da ação.
      * @param string $voltar URL local para retornar após uma falha.
      * @param bool $serie Habilita os fragmentos HTML da série na resposta JSON.
      */
@@ -120,20 +120,21 @@ final class RotinaController
         }
         try {
             // O callback recebe o ID da sessão. Nas ações de treino, treinos() fornece o serviço separadamente.
-            $url = $fn($u);
+            $resultado = $fn($u);
+            $resposta = is_array($resultado) ? $resultado : ['url' => $resultado];
             if (($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json') {
                 header('Content-Type: application/json; charset=utf-8');
                 $id = (int) filter_input(INPUT_POST, 'treino_id', FILTER_VALIDATE_INT);
                 $atualizado = $id ? $this->repo()->treino($id, $u) : null;
                 // O JavaScript usa a URL e o prazo de descanso como referência; apenas a gravação de série precisa de novo HTML.
-                $resposta = ['url' => $url, 'descanso' => $atualizado['descanso'] ?? null];
+                $resposta['descanso'] = $atualizado['descanso'] ?? null;
                 if ($serie && $atualizado && ($_POST['modo'] ?? null) !== 'rascunho') {
                     $resposta += $this->fragmentosSerie($atualizado, $u);
                 }
                 echo json_encode($resposta, JSON_THROW_ON_ERROR);
                 return;
             }
-            header('Location: ' . $url, true, 303);
+            header('Location: ' . $resposta['url'], true, 303);
         } catch (InvalidArgumentException $e) {
             $this->erro(422, $e->getMessage(), $voltar);
         } catch (DomainException $e) {
@@ -336,12 +337,14 @@ final class RotinaController
             if (!is_string($acao)) {
                 throw new InvalidArgumentException('Ação inválida.');
             }
-            $id = $this->treinos()->sessao($u, $_POST, $acao);
-            return match ($acao) {
+            $descansoIniciado = null;
+            $id = $this->treinos()->sessao($u, $_POST, $acao, $descansoIniciado);
+            $url = match ($acao) {
                 'excluir' => '/treinos/historico',
                 'cancelar' => '/rotinas',
                 default => '/treinos/ver?id=' . $id,
             };
+            return $descansoIniciado === null ? $url : ['url' => $url, 'descansoIniciado' => $descansoIniciado];
         }, $voltar, $fixa === 'serie');
     }
 

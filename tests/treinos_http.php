@@ -89,11 +89,16 @@ $http('/rotinas/salvar', 303, $csrf + ['rotina_id' => $r, 'item_id' => $x['id'],
 if (!str_contains($paginaRotinas, 'Retomar:') || !str_contains($paginaRotinas, $treino)) {
     throw new RuntimeException('Sessão ativa não pode ser retomada na lista de rotinas.');
 }
-$http($treino, 200);
+[$html] = $http($treino, 200);
+if (!preg_match('/data-inicio="\d+">\d{2}:\d{2}:\d{2}</', $html)
+    || !str_contains($html, 'data-total-exercicios>1<') || !str_contains($html, 'data-total-series aria-live="polite">0<')) {
+    throw new RuntimeException('Cronômetro ou contadores iniciais da sessão incorretos.');
+}
 parse_str(parse_url($treino, PHP_URL_QUERY), $ids);
 $t = (int)$ids['id'];
 $exec = $db->itens($t, false)[0];
 $s = $db->series($t, false)[$exec['id']][0];
+$http('/treinos/salvar', 303, $csrf + ['treino_id' => $t, 'item_id' => $exec['id'], 'acao' => 'item_notas', 'descanso_segundos' => 45]);
 $form = $csrf + ['treino_id' => $t, 'item_id' => $exec['id'], 'serie_id' => $s['id'], 'estado' => 'concluida', 'peso' => '32.50', 'repeticoes' => 8];
 $http('/treinos/serie', 422, ['peso' => '-1'] + $form, true);
 $rascunho = ['estado' => 'pendente', 'modo' => 'rascunho', 'peso' => '30.00'] + $form;
@@ -106,6 +111,14 @@ $retorno = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
 if ($retorno['url'] !== $treino || !str_contains($retorno['serie'], 'data-estado="concluida"')) {
     throw new RuntimeException('Resposta assíncrona errada.');
 }
+if (($retorno['descansoIniciado'] ?? null) !== 45 || (int) $retorno['descanso'] <= time()) {
+    throw new RuntimeException('A conclusão não informou a duração e o prazo do descanso automático.');
+}
+[$body] = $http('/treinos/serie', 200, $form, true);
+$edicao = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+if (isset($edicao['descansoIniciado']) || $edicao['descanso'] !== $retorno['descanso']) {
+    throw new RuntimeException('Editar uma série concluída reiniciou o descanso.');
+}
 $http('/treinos/serie', 409, $rascunho, true);
 $nova = array_diff_key($form, ['serie_id' => null]) + ['chave' => bin2hex(random_bytes(16))];
 [$body] = $http('/treinos/serie', 200, $nova, true);
@@ -116,7 +129,23 @@ if (!str_contains(json_decode($body, true, 512, JSON_THROW_ON_ERROR)['novaSerie'
 if (!str_contains($html, '32.50 kg')) {
     throw new RuntimeException('Recarga não restaurou a série.');
 }
-$http('/treinos/salvar', 200, $csrf + ['treino_id' => $t, 'acao' => 'descanso', 'segundos' => '90'], true);
+if (!str_contains($html, 'data-total-series aria-live="polite">2<')) {
+    throw new RuntimeException('A recarga não restaurou o total de séries concluídas.');
+}
+$http('/treinos/serie', 200, ['estado' => 'ignorada'] + $form, true);
+[$html] = $http($treino, 200);
+if (!str_contains($html, 'data-total-series aria-live="polite">1<')) {
+    throw new RuntimeException('Uma série ignorada entrou no total de séries concluídas.');
+}
+$http('/treinos/serie', 200, $form, true);
+[$body] = $http('/treinos/salvar', 200, $csrf + ['treino_id' => $t, 'acao' => 'descanso', 'segundos' => '90'], true);
+if ((int) json_decode($body, true, 512, JSON_THROW_ON_ERROR)['descanso'] <= time()) {
+    throw new RuntimeException('O descanso manual não devolveu um prazo ativo.');
+}
+[$body] = $http('/treinos/salvar', 200, $csrf + ['treino_id' => $t, 'acao' => 'descanso', 'segundos' => '0'], true);
+if (json_decode($body, true, 512, JSON_THROW_ON_ERROR)['descanso'] !== null) {
+    throw new RuntimeException('Encerrar o descanso não limpou o prazo persistido.');
+}
 $http('/treinos/finalizar', 303, $csrf + ['treino_id' => $t]);
 [$html] = $http($treino, 200);
 if (!str_contains($html, 'Recordes na data da sessão')) {

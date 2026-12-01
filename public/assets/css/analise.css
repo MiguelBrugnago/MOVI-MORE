@@ -9,7 +9,7 @@
 }
 .analise-resumo strong {
     font-size: 1.8rem;
-    color: var(--movi-verde);
+    font-variant-numeric: tabular-nums;
 }
 /* A ilustração e as máscaras usam o mesmo sistema de coordenadas. A mistura
    fica isolada dentro do SVG, inclusive quando o cartão muda de tema. */
@@ -95,6 +95,18 @@
     border: 1px solid var(--movi-borda);
     border-radius: .75rem;
     background: var(--mapa-fundo);
+}
+/* A prancha conserva os tons herdados do tema original, inclusive na legenda. */
+@media not (prefers-color-scheme: light) {
+    .mapa-prancha {
+        --movi-borda: #3a433e;
+        --movi-contorno: #7c8982;
+        --movi-texto: #f1f5f2;
+        --movi-texto-secundario: #b7c2bb;
+        --movi-fundo-painel: #191e1c;
+        --movi-fundo-campo: #282f2c;
+        color: var(--movi-texto);
+    }
 }
 .mapa-escala { order: 1; padding-top: .75rem; border-top: 1px solid var(--movi-borda); }
 .mapa-escala h3 { margin: 0 0 .5rem; font-size: .875rem; }

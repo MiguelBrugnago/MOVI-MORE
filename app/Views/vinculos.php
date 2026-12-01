@@ -87,7 +87,7 @@ $categoriasCompartilhamento = [
                         <input type="hidden" name="vinculo_id" value="<?= $vinculoId ?>">
 
                         <button type="submit" name="acao" value="aceitar">Aceitar</button>
-                        <button type="submit" name="acao" value="recusar" class="vinculo-acao-secundaria">Recusar</button>
+                        <button type="submit" name="acao" value="recusar" class="botao-secundario">Recusar</button>
                     </form>
                 <?php endif; ?>
 
@@ -111,7 +111,7 @@ $categoriasCompartilhamento = [
                                         <?= $escaparVinculo($rotuloCategoria) ?><br>
                                         <strong><?= $permissaoAtiva ? 'Autorizado' : 'Não autorizado' ?></strong>
                                     </p>
-                                    <button type="submit" class="vinculo-acao-secundaria">
+                                    <button type="submit" class="botao-secundario">
                                         <?= $permissaoAtiva ? 'Revogar acesso' : 'Autorizar acesso' ?>
                                     </button>
                                 </form>
@@ -124,7 +124,7 @@ $categoriasCompartilhamento = [
                         <input type="hidden" name="modo" value="<?= $modo ?>">
                         <input type="hidden" name="vinculo_id" value="<?= $vinculoId ?>">
 
-                        <button type="submit" class="vinculo-acao-perigo">Encerrar vínculo</button>
+                        <button type="submit" class="botao-perigo">Encerrar vínculo</button>
                     </form>
                 <?php endif; ?>
             </article>

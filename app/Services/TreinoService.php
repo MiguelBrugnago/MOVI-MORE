@@ -305,20 +305,21 @@ final class TreinoService
      * @param int $u ID da conta proprietária dos dados.
      * @param array $p Campos de entrada identificados pelo nome no formulário ou na URL.
      * @param string $acao Operação solicitada pelo formulário.
+     * @param int|null $descansoIniciado Duração do descanso iniciado automaticamente, quando houver.
      * @return int
      * @throws DomainException Treino não encontrado.
      * @throws InvalidArgumentException Ação inválida.
      */
-    public function sessao(int $u, array $p, string $acao): int
+    public function sessao(int $u, array $p, string $acao, ?int &$descansoIniciado = null): int
     {
         $id = self::id($p, 'treino_id');
-        return $this->db->transacao(function () use ($u, $p, $acao, $id) {
+        $descansoIniciado = $this->db->transacao(function () use ($u, $p, $acao, $id): ?int {
             $t = $this->db->treino($id, $u, true) ?? throw new DomainException('Treino não encontrado.', 404);
             // O objeto de domínio decide quais transições o estado admite. Só depois o repositório atualiza o banco.
             $treino = new Treino($t['status']);
             $status = $treino->status();
             if (!$treino->autorizar($acao)) {
-                return $id;
+                return null;
             }
             switch ($acao) {
                 case 'finalizar':
@@ -354,13 +355,13 @@ final class TreinoService
                         ]);
                         break;
                     }
-                    $this->salvarSerie($id, $item, $x, $p, $status);
-                    break;
+                    return $this->salvarSerie($id, $item, $x, $p, $status);
                 default:
                     throw new InvalidArgumentException('Ação inválida.');
             }
-            return $id;
+            return null;
         });
+        return $id;
     }
 
     /**
@@ -372,10 +373,11 @@ final class TreinoService
      * @param array $x Dados do exercício ou série já localizados no banco.
      * @param array $p Campos de entrada identificados pelo nome no formulário ou na URL.
      * @param string $status Estado persistido da sessão.
+     * @return int|null Duração iniciada automaticamente na conclusão da série.
      * @throws InvalidArgumentException Estado inválido.
      * @throws DomainException Rascunhos exigem séries pendentes em treino ativo.
      */
-    private function salvarSerie(int $id, int $item, array $x, array $p, string $status): void
+    private function salvarSerie(int $id, int $item, array $x, array $p, string $status): ?int
     {
         $s = RegistroTreino::numero($p['serie_id'] ?? null, 1, 2147483647);
         $estado = $p['estado'] ?? 'concluida';
@@ -408,13 +410,16 @@ final class TreinoService
             }
             // A chave evita inserir novamente uma série enviada pela mesma requisição.
             if ($this->db->seriePorChave($item, $chave)) {
-                return;
+                return null;
             }
             $this->db->anexar('serie', 'treino_exercicio_id', $item, 'numero', $dados + ['chave' => $chave]);
             $novaConclusao = true;
         }
         if ($status === 'em_andamento' && $dados['concluida'] && $novaConclusao && $x['descanso_segundos']) {
-            $this->db->descanso($id, (int)$x['descanso_segundos']);
+            $duracao = (int) $x['descanso_segundos'];
+            $this->db->descanso($id, $duracao);
+            return $duracao;
         }
+        return null;
     }
 }

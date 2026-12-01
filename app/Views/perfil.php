@@ -20,7 +20,7 @@ use App\Support\PerfilFisicoConstantes;
             <?php endif; ?>
         </div>
 
-        <a class="treino-link perfil-acao-avaliacao" href="/perfil/avaliacoes/nova">
+        <a class="botao-principal" href="/perfil/avaliacoes/nova">
             Registrar peso e medidas
         </a>
     </div>
@@ -154,7 +154,7 @@ use App\Support\PerfilFisicoConstantes;
                             <input type="hidden" name="acao" value="remover_declaracao">
                             <input type="hidden" name="tipo" value="<?= $esc($tipoDeclaracao) ?>">
                             <input type="hidden" name="id" value="<?= (int) $declaracao['id'] ?>">
-                            <button type="submit" class="perfil-acao-remover">Remover <?= $esc($declaracao['nome']) ?></button>
+                            <button type="submit" class="botao-perigo">Remover <?= $esc($declaracao['nome']) ?></button>
                         </form>
                     </div>
                 <?php endforeach; ?>

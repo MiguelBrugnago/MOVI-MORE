@@ -27,12 +27,12 @@ $lista = static function (array $refeicoes, ?int $rascunhoId = null) use ($esc, 
             proteínas <?= $numero($item['proteinas']) ?> g · carboidratos <?= $numero($item['carboidratos']) ?> g · gorduras <?= $numero($item['gorduras']) ?> g
             <?php if ($rascunhoId): ?><form method="post">
                 <?php $campos('remover_porcao', ['plano' => $rascunhoId, 'refeicao' => $id, 'alimento' => $item['alimento_id']]); ?>
-                <button class="botao-secundario">Remover <?= $esc($item['alimento']) ?></button>
+                <button class="botao-perigo">Remover <?= $esc($item['alimento']) ?></button>
             </form><?php endif; ?>
         </li>
     <?php endforeach; ?></ul>
     <?php if ($rascunhoId): ?><form method="post"><?php $campos('remover_refeicao', ['plano' => $rascunhoId, 'refeicao' => $id]); ?>
-        <button class="botao-secundario">Remover refeição <?= $esc($r['nome']) ?></button></form><?php endif; ?>
+        <button class="botao-perigo">Remover refeição <?= $esc($r['nome']) ?></button></form><?php endif; ?>
     <?php endforeach;
 };
 $plano = $diario['plano'];
@@ -105,7 +105,7 @@ $rascunho = $diario['rascunho'];
                     <?php if ($pessoal): ?>
                         <form method="post">
                             <?php $campos('corrigir_diario', ['id' => $registro['id']]); ?>
-                            <button type="submit" class="nutricao-remover-registro">
+                            <button type="submit" class="botao-perigo">
                                 Remover <?= $esc($registro['alimento_nome_snapshot']) ?>
                             </button>
                         </form>

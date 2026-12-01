@@ -11,9 +11,9 @@ declare(strict_types=1);
     <?= htmlspecialchars($usuarioLogado['nome'], ENT_QUOTES, 'UTF-8') ?>!
 </h1>
 
-<h2>Painel Profissional</h2>
+<h2 id="titulo-painel-profissional">Painel Profissional</h2>
 
-<nav>
+<nav class="painel-destinos" aria-labelledby="titulo-painel-profissional">
     <ul>
         <li><a href="/alunos">Meus alunos</a></li>
         <li><a href="/vinculos?modo=profissional">Solicitações de vínculo</a></li>

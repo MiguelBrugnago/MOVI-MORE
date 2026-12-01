@@ -37,17 +37,17 @@ $tituloRotinas = match (true) {
 
     <div class="rotinas-acoes">
         <?php if ($modelo): ?>
-            <a href="/profissional/propostas?pendentes=1" class="treino-link rotinas-acao-principal">
+            <a href="/profissional/propostas?pendentes=1" class="botao-principal">
                 Propostas pendentes
             </a>
         <?php elseif ($ativo): ?>
-            <a href="/treinos/ver?id=<?= (int) $ativo['id'] ?>" class="treino-link rotinas-acao-principal">
+            <a href="/treinos/ver?id=<?= (int) $ativo['id'] ?>" class="botao-principal">
                 Retomar: <?= $esc($ativo['nome']) ?>
             </a>
         <?php else: ?>
             <form action="/treinos/iniciar" method="post">
                 <?php $hidden([]); ?>
-                <button type="submit" class="<?= $rotinas ? 'botao-secundario' : 'rotinas-acao-principal' ?>">Iniciar treino livre</button>
+                <button type="submit" class="<?= $rotinas ? 'botao-secundario' : 'botao-principal' ?>">Iniciar treino livre</button>
             </form>
         <?php endif; ?>
 
@@ -67,7 +67,7 @@ $tituloRotinas = match (true) {
                 $texto('descricao', 'Descrição', null);
                 $select('dia_semana', 'Dia da semana', $dias, null);
                 ?>
-                <button type="submit" class="rotinas-acao-principal">
+                <button type="submit" class="botao-principal">
                     <?= $modelo ? 'Criar modelo' : 'Criar rotina' ?>
                 </button>
             </form>
@@ -157,7 +157,7 @@ $tituloRotinas = match (true) {
                     <button>Salvar rotina</button>
                 </form>
             </details>
-            <p><a class="treino-link" href="/treinos/exercicios?rotina=<?= (int)$rotina['id'] ?>">Adicionar exercícios</a></p>
+            <p><a class="botao-principal" href="/treinos/exercicios?rotina=<?= (int)$rotina['id'] ?>">Adicionar exercícios</a></p>
         <?php else: ?><p><?= $esc($rotina['descricao']) ?></p><?php endif ?>
         <?php foreach ($itens as $x):
             $ids = ['rotina_id' => $rotina['id'], 'item_id' => $x['id']];
@@ -178,7 +178,7 @@ $tituloRotinas = match (true) {
                 <form method="post" action="<?= $base ?>/salvar" class="treino-acoes"><?php $hidden($ids); ?>
                     <button class="botao-secundario" name="acao" value="item_subir" aria-label="Subir exercício">↑</button>
                     <button class="botao-secundario" name="acao" value="item_descer" aria-label="Descer exercício">↓</button>
-                    <button name="acao" value="item_remover" data-confirm="Remover o exercício e suas séries da rotina?">Remover</button>
+                    <button name="acao" value="item_remover" class="botao-perigo" data-confirm="Remover o exercício e suas séries da rotina?">Remover</button>
                 </form>
             </div>
             <form method="post" action="<?= $base ?>/salvar">
@@ -216,7 +216,7 @@ $tituloRotinas = match (true) {
                         <?php if ($s): ?><button class="botao-secundario" name="acao" value="serie_duplicar">Duplicar</button>
                             <button class="botao-secundario" name="acao" value="serie_subir" aria-label="Subir série">↑</button>
                             <button class="botao-secundario" name="acao" value="serie_descer" aria-label="Descer série">↓</button>
-                            <button name="acao" value="serie_remover" data-confirm="Remover esta série planejada?">Remover</button><?php endif ?>
+                            <button name="acao" value="serie_remover" class="botao-perigo" data-confirm="Remover esta série planejada?">Remover</button><?php endif ?>
                     </div>
                 </form>
             </details>

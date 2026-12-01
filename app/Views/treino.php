@@ -26,37 +26,76 @@ $navegacaoCompacta = $ativo;
 require __DIR__ . '/treinos/comum.php';
 require __DIR__ . '/treinos/resumo_serie.php';
 $primeiraSerieAberta = false;
+$totalSeriesConcluidas = 0;
+foreach ($series as $seriesDoExercicio) {
+    foreach ($seriesDoExercicio as $serie) {
+        if ($serie['concluida'] && !$serie['ignorada']) {
+            $totalSeriesConcluidas++;
+        }
+    }
+}
+$prazoDescanso = (int) $treino['descanso'];
+$restanteDescanso = max(0, $prazoDescanso - time());
+$relogioDescanso = sprintf('%02d:%02d', intdiv($restanteDescanso, 60), $restanteDescanso % 60);
 ?>
 <section class="treino-area sessao-treino" data-sessao="<?= $id ?>">
     <h1><?= $esc($treino['nome'] ?? 'Treino') ?></h1>
     <p class="sessao-periodo">Início: <?= $esc($dataHora($treino['inicio'])) ?><?php if ($treino['fim']): ?> · Fim: <?= $esc($dataHora($treino['fim'])) ?><?php endif ?></p>
     <?php if ($ativo): ?>
         <div class="sessao-tempo">
-            <div>Tempo de treino <strong data-inicio="<?= (int)$treino['inicio'] ?>"><?= $duracao(time() - (int)$treino['inicio']) ?></strong></div>
+            <div>Tempo total de treino <strong data-inicio="<?= (int)$treino['inicio'] ?>"><?= $duracao(time() - (int)$treino['inicio']) ?></strong></div>
             <a class="treino-link" href="#finalizar-treino">Ir para a finalização</a>
         </div>
+    <?php else: ?>
+        <p><?= $finalizado ? 'Treino concluído' : 'Treino descartado' ?> · Duração: <?= $duracao($treino['duracao']) ?></p>
+    <?php endif ?>
+    <dl class="sessao-progresso">
+        <div><dt>Exercícios adicionados</dt><dd data-total-exercicios><?= count($itens) ?></dd></div>
+        <div><dt>Séries concluídas</dt><dd data-total-series aria-live="polite"><?= $totalSeriesConcluidas ?></dd></div>
+    </dl>
+    <?php if ($ativo): ?>
         <details class="treino-card sessao-descanso">
-            <summary>Descanso <strong data-descanso="<?= (int)$treino['descanso'] ?>">00:00</strong></summary>
-            <form method="post" action="/treinos/salvar" data-rest-form>
-                <?php $hidden(['treino_id' => $id, 'acao' => 'descanso']); ?>
-                <div class="treino-acoes">
-                    <?php foreach ([30, 60, 90, 120, 180] as $tempo): ?><button name="segundos" value="<?= $tempo ?>" class="botao-secundario"><?= $tempo ?> s</button><?php endforeach ?>
-                    <button name="segundos" value="0" class="botao-secundario" data-rest-end>Encerrar</button>
+            <summary>Descanso entre séries <strong data-rest-summary><?= $relogioDescanso ?></strong></summary>
+            <div class="sessao-descanso-conteudo">
+                <div class="sessao-descanso-relogio" data-rest-visual data-state="idle">
+                    <svg viewBox="0 0 120 120" aria-hidden="true">
+                        <circle cx="60" cy="60" r="55"/>
+                        <circle cx="60" cy="60" r="55" pathLength="100" transform="rotate(-90 60 60)" data-rest-ring/>
+                    </svg>
+                    <div class="sessao-descanso-centro">
+                        <strong data-descanso="<?= $prazoDescanso ?>"><?= $relogioDescanso ?></strong>
+                        <small data-rest-percent hidden></small>
+                        <small data-rest-state hidden></small>
+                    </div>
                 </div>
-            </form>
-            <form method="post" action="/treinos/salvar" data-rest-form>
-                <?php $hidden(['treino_id' => $id, 'acao' => 'descanso']); ?>
-                <div class="treino-acoes">
-                    <?php $num('segundos', 'Personalizado (s)', null, 1, 86400); ?><button data-rest-custom>Iniciar / reiniciar</button>
-                    <button type="button" class="botao-secundario" data-rest-pause hidden>Pausar</button>
+                <div class="sessao-descanso-controles">
+                    <form method="post" action="/treinos/salvar" data-rest-form>
+                        <?php $hidden(['treino_id' => $id, 'acao' => 'descanso']); ?>
+                        <div class="treino-acoes" role="group" aria-label="Tempos predefinidos">
+                            <?php foreach ([30, 60, 90, 120, 180] as $tempo): ?>
+                                <button name="segundos" value="<?= $tempo ?>" class="botao-secundario" data-rest-preset aria-pressed="false"><?= $tempo ?> s</button>
+                            <?php endforeach ?>
+                        </div>
+                        <div class="treino-acoes">
+                            <button name="segundos" value="0" class="botao-secundario" data-rest-end>Encerrar</button>
+                            <button type="button" class="botao-secundario" data-rest-pause hidden>Pausar</button>
+                            <button type="button" class="botao-secundario" data-rest-restart hidden>Reiniciar</button>
+                            <button type="button" class="botao-secundario" data-rest-sound aria-pressed="false" hidden>Som do descanso</button>
+                        </div>
+                    </form>
+                    <form method="post" action="/treinos/salvar" class="sessao-descanso-personalizado" data-rest-form>
+                        <?php $hidden(['treino_id' => $id, 'acao' => 'descanso']); ?>
+                        <label>Personalizado (s)
+                            <input type="number" name="segundos" inputmode="numeric" min="1" max="86400" required>
+                        </label>
+                        <button>Iniciar</button>
+                    </form>
                 </div>
-            </form>
+            </div>
         </details>
         <p data-rest-status role="status"></p>
         <?php if (!$itens): ?><p>Adicione o primeiro exercício para registrar suas séries.</p><?php endif ?>
-        <p><a class="treino-link" href="/treinos/exercicios?treino=<?= $id ?>">Adicionar exercício</a></p>
-    <?php else: ?>
-        <p><?= $finalizado ? 'Treino concluído' : 'Treino descartado' ?> · Duração: <?= $duracao($treino['duracao']) ?></p>
+        <p><a class="botao-principal" href="/treinos/exercicios?treino=<?= $id ?>">Adicionar exercício</a></p>
     <?php endif ?>
     <?php if ($volume !== null && $volume !== false): ?>
         <p>Volume de trabalho com carga externa: <?= number_format((float)$volume, 2, ',', '.') ?> kg × rep.</p>
@@ -123,7 +162,7 @@ $primeiraSerieAberta = false;
             </div>
         </form>
         <form method="post" action="/treinos/salvar"><?php $hidden(['treino_id' => $id]); ?>
-            <button name="acao" value="<?= $ativo ? 'cancelar' : 'excluir' ?>" data-confirm="<?= $ativo ? 'Descartar o treino em andamento?' : 'Excluir este treino do histórico e das estatísticas?' ?>"><?= $ativo ? 'Descartar treino' : 'Excluir do histórico' ?></button>
+            <button name="acao" value="<?= $ativo ? 'cancelar' : 'excluir' ?>" class="botao-perigo" data-confirm="<?= $ativo ? 'Descartar o treino em andamento?' : 'Excluir este treino do histórico e das estatísticas?' ?>"><?= $ativo ? 'Descartar treino' : 'Excluir do histórico' ?></button>
         </form>
     <?php endif ?>
 </section>
