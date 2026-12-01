@@ -69,9 +69,34 @@ $b = $clientes['outro'];
 $p = $clientes['profissional'];
 $html = $a('/treinos/analise', 200);
 checkAnalise(str_contains($html, 'Nenhum treino concluído neste período'), 'Estado vazio HTTP');
-foreach (['periodo[]=7', 'periodo=x', 'periodo=personalizado&de=2026-02-30&ate=2026-03-01', 'aluno[]=1', 'aluno=0', 'aluno=', 'exercicio[]=1', 'metrica[]=series'] as $query) {
+preg_match_all('/data-regiao="([a-z_]+)"/', $html, $links);
+checkAnalise(array_unique($links[1]) === $links[1] && count($links[1]) === count(\App\Services\MapaMuscular::REGIOES), 'Regiões lógicas do mapa');
+foreach (['frente', 'costas'] as $vista) {
+    $imagem = '/assets/img/mapa-muscular/' . $vista . '.webp';
+    checkAnalise(str_contains($html, 'href="' . $imagem . '"'), 'Base anatômica da vista ' . $vista);
+    checkAnalise(str_contains($a($imagem, 200), 'image/webp'), 'Imagem disponível na rota pública');
+}
+foreach (['peitoral_clavicular' => 2, 'peitoral_esternocostal' => 2, 'reto_abdominal' => 8,
+    'obliquos' => 2, 'gastrocnemio' => 4, 'soleo' => 2] as $regiao => $quantidade) {
+    preg_match('/data-regiao="' . $regiao . '"[^>]*>(.*?)<\/a>/s', $html, $link);
+    checkAnalise(substr_count($link[1] ?? '', '<path ') === $quantidade
+        && substr_count($link[1], 'href="#forma-' . $regiao . '"') === ($regiao === 'reto_abdominal' ? 3 : 2),
+        'Geometria bilateral compartilhada: ' . $regiao);
+}
+checkAnalise(str_contains($html, 'Volume por grupo muscular') && str_contains($html, 'Sem volume no período.'),
+    'Resumo disponível sem seleção, inclusive em período vazio');
+checkAnalise(!str_contains($html, 'Análise por músculo do catálogo'), 'Seção redundante removida');
+foreach ($links[1] as $regiao) {
+    checkAnalise(str_contains($html, 'id="regiao-' . $regiao . '"'), 'Destino do detalhe regional');
+}
+foreach (['periodo[]=7', 'periodo=x', 'periodo=personalizado&de=2026-02-30&ate=2026-03-01',
+    'aluno[]=1', 'aluno=0', 'aluno=', 'aluno=2147483648', 'aluno=%2B1', 'aluno=1.0',
+    'exercicio[]=1', 'exercicio=2147483648', 'metrica[]=series'] as $query) {
     $a('/treinos/analise?' . $query, 422);
 }
+$a('/treinos/analise?exercicio=', 200);
+$a('/treinos/analise?exercicio=2147483647', 200);
+$a('/treinos/analise?aluno=00' . $usuarios['aluno'], 200);
 $url = '/treinos/analise?aluno=' . $usuarios['aluno'];
 $b($url, 403);
 $p($url, 403);
@@ -87,7 +112,7 @@ $p($url, 403);
 $vinculos->permitir($usuarios['aluno'], $v, 'treinos', true);
 $p($url, 200);
 checkAnalise((int)$db->consultar("SELECT COUNT(*) FROM auditoria_acesso WHERE usuario_id=? AND aluno_id=? AND recurso='analise_muscular'", [$usuarios['profissional'], $usuarios['aluno']])->fetchColumn() === 1, 'Auditoria de leitura');
-$ex = $db->um("SELECT e.id FROM exercicio e JOIN tipo_registro tr ON tr.id=e.tipo_registro_id WHERE tr.natureza_carga='externa' AND tr.usa_repeticoes=1 LIMIT 1", []);
+$ex = $db->um("SELECT id FROM exercicio WHERE slug = ? AND usuario_id IS NULL", ['supino-reto-com-barra']);
 $db->consultar("INSERT INTO treino (usuario_id,status,iniciado_em,finalizado_em) VALUES (?,'concluido',DATE_SUB(NOW(),INTERVAL 1 HOUR),NOW())", [$usuarios['aluno']]);
 $t = (int)$db->consultar('SELECT LAST_INSERT_ID()')->fetchColumn();
 $x = $db->inserir('treino_exercicio', ['treino_id' => $t, 'exercicio_id' => $ex['id'], 'ordem' => 1, 'nome_snapshot' => '<script>alert(1)</script> SEGREDO-ANALISE']);
@@ -95,6 +120,14 @@ $db->inserir('serie', ['treino_exercicio_id' => $x, 'numero' => 1, 'peso' => 30,
 $html = $a('/treinos/progressao?exercicio=' . $ex['id'], 200);
 checkAnalise(str_contains($html, '&lt;script&gt;alert(1)&lt;/script&gt;') && !str_contains($html, '<script>alert(1)</script>'), 'XSS escapado');
 checkAnalise(str_contains($html, '240,0') && str_contains($html, 'Evolução dos recordes pessoais'), 'Volume e progressão renderizados');
+$html = $a('/treinos/mapa-muscular', 200);
+foreach (['peitoral_clavicular', 'peitoral_esternocostal', 'deltoide_anterior', 'triceps'] as $regiao) {
+    checkAnalise(str_contains($html, 'class="regiao calor-1" data-regiao="' . $regiao . '"'), 'Supino colore ' . $regiao);
+}
+checkAnalise(str_contains($html, 'class="regiao calor-ausente" data-regiao="deltoide_posterior"')
+    && substr_count($html, '1,0 séries no músculo inteiro (Peitoral maior)') >= 2
+    && preg_match('/<li><span>Peitoral<\/span>\s*<meter [^>]+value="1"/', $html) === 1,
+    'Supino mantém o volume peitoral único e indica a origem da cor');
 foreach (['7', '30', '90', 'semana'] as $periodo) {
     $a('/treinos/mapa-muscular?periodo=' . $periodo, 200);
 }

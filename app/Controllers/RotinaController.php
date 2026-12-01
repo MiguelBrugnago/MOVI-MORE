@@ -13,6 +13,7 @@ use App\Security\Auth;
 use App\Security\Csrf;
 use App\Services\TreinoService;
 use App\Services\PropostaService;
+use App\Support\Validacao;
 use DomainException;
 use InvalidArgumentException;
 
@@ -105,7 +106,7 @@ final class RotinaController
      *
      * Confere a sessão e o token antes de entregar os dados do formulário ao serviço.
      *
-     * @param callable(int):string $fn Recebe o ID autenticado e devolve a URL de destino.
+     * @param callable(int):(string|array{url:string,descansoIniciado?:int}) $fn Devolve o destino e, na sessão, os dados da ação.
      * @param string $voltar URL local para retornar após uma falha.
      * @param bool $serie Habilita os fragmentos HTML da série na resposta JSON.
      */
@@ -119,20 +120,21 @@ final class RotinaController
         }
         try {
             // O callback recebe o ID da sessão. Nas ações de treino, treinos() fornece o serviço separadamente.
-            $url = $fn($u);
+            $resultado = $fn($u);
+            $resposta = is_array($resultado) ? $resultado : ['url' => $resultado];
             if (($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json') {
                 header('Content-Type: application/json; charset=utf-8');
                 $id = (int) filter_input(INPUT_POST, 'treino_id', FILTER_VALIDATE_INT);
                 $atualizado = $id ? $this->repo()->treino($id, $u) : null;
                 // O JavaScript usa a URL e o prazo de descanso como referência; apenas a gravação de série precisa de novo HTML.
-                $resposta = ['url' => $url, 'descanso' => $atualizado['descanso'] ?? null];
+                $resposta['descanso'] = $atualizado['descanso'] ?? null;
                 if ($serie && $atualizado && ($_POST['modo'] ?? null) !== 'rascunho') {
                     $resposta += $this->fragmentosSerie($atualizado, $u);
                 }
                 echo json_encode($resposta, JSON_THROW_ON_ERROR);
                 return;
             }
-            header('Location: ' . $url, true, 303);
+            header('Location: ' . $resposta['url'], true, 303);
         } catch (InvalidArgumentException $e) {
             $this->erro(422, $e->getMessage(), $voltar);
         } catch (DomainException $e) {
@@ -170,6 +172,7 @@ final class RotinaController
             return [];
         }
         $anterior = $ativo && (!$serie || (!$s['concluida'] && !$s['ignorada'])) ? $db->anterior($u, $id) : [];
+        $anterioresPorNumero = array_column($anterior[$x['exercicio_id']] ?? [], null, 'numero');
         require __DIR__ . '/../Views/treinos/campos.php';
         require __DIR__ . '/../Views/treinos/resumo_serie.php';
         ob_start();
@@ -177,6 +180,8 @@ final class RotinaController
         // A resposta reaproveita o mesmo cartão da página inicial para manter regras de edição e escape de HTML.
         $resposta = ['serie' => ob_get_clean()];
         if (!$serie && $ativo) {
+            // Um reenvio pode devolver uma série que já não é a última do exercício.
+            $proximoNumero = 1 + (int)$db->consultar('SELECT MAX(numero) FROM serie WHERE treino_exercicio_id=?', [$item])->fetchColumn();
             $s = [];
             ob_start();
             require __DIR__ . '/../Views/treinos/serie.php';
@@ -219,8 +224,12 @@ final class RotinaController
             return;
         }
         $arquivadas = (bool) $this->get('arquivadas');
-        $rotinas = $db->todos('SELECT * FROM rotina WHERE usuario_id=? AND modelo_profissional=? AND ativa=?
-            ORDER BY COALESCE(dia_semana,8),id DESC', [$u, (int) $modelo, (int) !$arquivadas]);
+        $rotinas = $db->todos('SELECT r.id, r.nome, r.dia_semana, r.ativa,
+            COUNT(DISTINCT x.id) AS exercicios, COUNT(s.id) AS series
+            FROM rotina r LEFT JOIN rotina_exercicio x ON x.rotina_id=r.id
+            LEFT JOIN rotina_serie s ON s.rotina_exercicio_id=x.id
+            WHERE r.usuario_id=? AND r.modelo_profissional=? AND r.ativa=?
+            GROUP BY r.id ORDER BY COALESCE(r.dia_semana,8),r.id DESC', [$u, (int) $modelo, (int) !$arquivadas]);
         $pessoais = $modelo && !$arquivadas
             ? $db->todos('SELECT id,nome FROM rotina WHERE usuario_id=? AND modelo_profissional=0 ORDER BY nome,id', [$u]) : [];
         $ativo = $modelo ? null : $db->ativo($u);
@@ -328,12 +337,14 @@ final class RotinaController
             if (!is_string($acao)) {
                 throw new InvalidArgumentException('Ação inválida.');
             }
-            $id = $this->treinos()->sessao($u, $_POST, $acao);
-            return match ($acao) {
+            $descansoIniciado = null;
+            $id = $this->treinos()->sessao($u, $_POST, $acao, $descansoIniciado);
+            $url = match ($acao) {
                 'excluir' => '/treinos/historico',
                 'cancelar' => '/rotinas',
                 default => '/treinos/ver?id=' . $id,
             };
+            return $descansoIniciado === null ? $url : ['url' => $url, 'descansoIniciado' => $descansoIniciado];
         }, $voltar, $fixa === 'serie');
     }
 
@@ -521,7 +532,7 @@ final class RotinaController
         $f = [];
         foreach (['de', 'ate'] as $k) {
             $valor = filter_input(INPUT_GET, $k) ?: '';
-            $f[$k] = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $valor, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $valor : '';
+            $f[$k] = Validacao::dataCivilValida($valor) ? $valor : '';
         }
         $f['exercicio'] = mb_substr(trim(filter_input(INPUT_GET, 'exercicio') ?: ''), 0, 120, 'UTF-8');
         [$rows, $mais] = $db->historico($u, $f, $this->get('antes'));

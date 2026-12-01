@@ -14,6 +14,12 @@ use InvalidArgumentException;
  */
 final class Validacao
 {
+    /** IDs de aluno e exercício usam INT no MySQL. Um filtro em branco continua opcional. */
+    public static function idOpcional(mixed $valor): ?int
+    {
+        return (new MetricaInteira($valor, 1, 2_147_483_647))->valor();
+    }
+
     /**
      * Remove espaços nas pontas e mede o comprimento em caracteres Unicode. Um texto opcional vazio
      * resulta em null.
@@ -59,5 +65,12 @@ final class Validacao
             : new MetricaDecimal($valor, $minimo, $maximo, $casas);
 
         return $metrica->valor();
+    }
+
+    public static function dataCivilValida(mixed $valor): bool
+    {
+        return is_string($valor)
+            && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $valor, $partes)
+            && checkdate((int) $partes[2], (int) $partes[3], (int) $partes[1]);
     }
 }

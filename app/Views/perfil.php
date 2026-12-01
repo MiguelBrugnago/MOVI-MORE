@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\PerfilFisicoService;
+use App\Support\PerfilFisicoConstantes;
 
 ?>
 
@@ -19,20 +20,20 @@ use App\Services\PerfilFisicoService;
             <?php endif; ?>
         </div>
 
-        <a class="treino-link perfil-acao-avaliacao" href="/perfil/avaliacoes/nova">
+        <a class="botao-principal" href="/perfil/avaliacoes/nova">
             Registrar peso e medidas
         </a>
     </div>
 
     <div class="catalogo perfil-indicadores">
-        <?php foreach (['peso', 'gordura', 'massa_magra'] as $chaveMetrica): ?>
+        <?php foreach ($indicadoresResumo as $chaveMetrica => [$nomeMetrica, $unidade]): ?>
             <?php $valorMedida = $recente['medidas'][$chaveMetrica] ?? null; ?>
             <article class="perfil-indicador perfil-indicador--<?= $esc($chaveMetrica) ?>">
-                <h3><?= $esc($metricas[$chaveMetrica][0]) ?></h3>
+                <h3><?= $esc($nomeMetrica) ?></h3>
                 <p>
                     <strong><?= $numero($valorMedida) ?></strong>
                     <?php if ($valorMedida !== null): ?>
-                        <span><?= $esc($metricas[$chaveMetrica][1]) ?></span>
+                        <span><?= $esc($unidade) ?></span>
                     <?php endif; ?>
                 </p>
             </article>
@@ -77,8 +78,8 @@ use App\Services\PerfilFisicoService;
         <div class="treino-campos">
             <?php
             $camposTreinamento = [
-                'objetivo' => ['Objetivo principal', PerfilFisicoService::OBJETIVOS],
-                'experiencia' => ['Experiência', PerfilFisicoService::EXPERIENCIAS],
+                'objetivo' => ['Objetivo principal', PerfilFisicoConstantes::OBJETIVOS],
+                'experiencia' => ['Experiência', PerfilFisicoConstantes::EXPERIENCIAS],
             ];
             ?>
             <?php foreach ($camposTreinamento as $campoTreinamento => [$rotuloCampo, $opcoesCampo]): ?>
@@ -153,7 +154,7 @@ use App\Services\PerfilFisicoService;
                             <input type="hidden" name="acao" value="remover_declaracao">
                             <input type="hidden" name="tipo" value="<?= $esc($tipoDeclaracao) ?>">
                             <input type="hidden" name="id" value="<?= (int) $declaracao['id'] ?>">
-                            <button type="submit" class="perfil-acao-remover">Remover <?= $esc($declaracao['nome']) ?></button>
+                            <button type="submit" class="botao-perigo">Remover <?= $esc($declaracao['nome']) ?></button>
                         </form>
                     </div>
                 <?php endforeach; ?>

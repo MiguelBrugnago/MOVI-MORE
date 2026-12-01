@@ -66,11 +66,11 @@ $filtroAluno = $enviadas && $aluno ? ['aluno' => $aluno] : [];
             <form method="post" action="/propostas/responder" class="treino-acoes">
                 <?php $hidden(['proposta_id' => $proposta['id']]); ?>
                 <?php if ($enviadas): ?>
-                    <button name="acao" value="cancelar">Cancelar envio</button>
+                    <button class="botao-secundario" name="acao" value="cancelar">Cancelar envio</button>
                 <?php else: ?>
                     <?php if ($proposta['vinculo_ativo']): ?><button name="acao" value="aceitar">Aceitar e adicionar às minhas rotinas</button>
                     <?php else: ?><p>Aceite indisponível. Confira se o vínculo e o profissional estão ativos.</p><?php endif ?>
-                    <button name="acao" value="recusar">Recusar proposta</button>
+                    <button class="botao-secundario" name="acao" value="recusar">Recusar proposta</button>
                 <?php endif ?>
             </form>
         <?php elseif (!$enviadas && $proposta['rotina_aceita_id']): ?>

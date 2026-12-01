@@ -27,7 +27,7 @@ $caminho = $caminho ?: '/';
 
 if (!isset($rotas[$metodoHttp][$caminho])) {
     http_response_code(404);
-    echo '404 - Página não encontrada';
+    require __DIR__ . '/../app/Views/nao_encontrada.php';
     exit;
 }
 
