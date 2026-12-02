@@ -87,11 +87,19 @@ final class PerfilFisicoRepository
             unset($dados['data_nascimento']);
             // Lista fechada: nunca usa nomes de colunas enviados pelo navegador.
             $campos = ['genero', 'objetivo', 'experiencia', 'frequencia_semanal', 'biografia', 'altura_cm', 'tempo_treinamento_meses', 'disponibilidade', 'ambiente_preferido'];
-            $valores = array_map(static fn ($c) => $dados[$c], $campos);
-            $colunas = implode(',', $campos);
-            $params = implode(',', array_fill(0, count($campos), '?'));
-            $atualizar = implode(',', array_map(static fn ($c) => "$c=VALUES($c)", $campos));
-            $this->consultar("INSERT INTO perfil (usuario_id,$colunas) VALUES (?,$params) ON DUPLICATE KEY UPDATE $atualizar", [$usuario, ...$valores]);
+            $valores = [$usuario];
+            $atribuicoes = [];
+            foreach ($campos as $campo) {
+                $valores[] = $dados[$campo];
+                $atribuicoes[] = "$campo = VALUES($campo)";
+            }
+            $colunas = implode(', ', $campos);
+            $marcadores = implode(', ', array_fill(0, count($valores), '?'));
+            $atualizacoes = implode(', ', $atribuicoes);
+            $this->consultar("
+                INSERT INTO perfil (usuario_id, $colunas) VALUES ($marcadores)
+                ON DUPLICATE KEY UPDATE $atualizacoes
+            ", $valores);
         });
     }
 

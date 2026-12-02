@@ -98,6 +98,12 @@ $svc->rotina($u, $item + ['carga_alvo' => '42.50', 'repeticoes_min' => 6, 'repet
 $planejada = $db->series($r, true)[$x['id']][0];
 $svc->rotina($u, $item + ['serie_id' => $planejada['id']], 'serie_duplicar');
 $duplicada = $db->series($r, true)[$x['id']][1];
+verificar($duplicada['id'] !== $planejada['id'] && $duplicada['numero'] > $planejada['numero']
+    && $duplicada['tipo'] === 'drop' && $duplicada['carga_alvo'] === $planejada['carga_alvo'],
+    'A cópia precisa de identidade e posição próprias, preservando as metas');
+$resumoRotina = $db->listarRotinas($u, false, true)[0];
+verificar((int) $resumoRotina['exercicios'] === 2 && (int) $resumoRotina['series'] === 2,
+    'Duas séries em um item e nenhuma no outro devem contar como dois exercícios');
 $svc->rotina($u, $item + ['serie_id' => $duplicada['id']], 'serie_subir');
 $svc->rotina($u, $item + ['serie_id' => $duplicada['id']], 'serie_remover');
 $copia = $svc->rotina($u, $rp, 'duplicar');

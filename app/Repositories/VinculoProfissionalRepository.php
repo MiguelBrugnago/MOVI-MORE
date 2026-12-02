@@ -22,11 +22,15 @@ class VinculoProfissionalRepository
      */
     public function permissoesDoAluno(int $aluno): array
     {
-        $s = $this->pdo->prepare("SELECT v.id,p.categoria_dados,p.permitido FROM vinculo_profissional v
-            JOIN permissao_acesso p ON p.vinculo_profissional_id=v.id WHERE v.aluno_id=? AND v.status='ativo'");
-        $s->execute([$aluno]);
+        $consulta = $this->pdo->prepare("
+            SELECT vinculo.id, permissao.categoria_dados, permissao.permitido
+            FROM vinculo_profissional vinculo
+            JOIN permissao_acesso permissao ON permissao.vinculo_profissional_id = vinculo.id
+            WHERE vinculo.aluno_id = ? AND vinculo.status = 'ativo'
+        ");
+        $consulta->execute([$aluno]);
         $permissoes = [];
-        foreach ($s as $linha) {
+        foreach ($consulta as $linha) {
             $permissoes[$linha['id']][$linha['categoria_dados']] = (int)$linha['permitido'];
         }
         return $permissoes;
@@ -49,15 +53,27 @@ class VinculoProfissionalRepository
             throw new InvalidArgumentException('Categoria inválida.');
         }
         $this->transacao(function () use ($aluno, $vinculo, $categoria, $permitir) {
-            $s = $this->pdo->prepare("SELECT id FROM vinculo_profissional WHERE id=? AND aluno_id=? AND status='ativo' FOR UPDATE");
-            $s->execute([$vinculo, $aluno]);
-            if (!$s->fetchColumn()) {
+            $buscarVinculo = $this->pdo->prepare("
+                SELECT id FROM vinculo_profissional
+                WHERE id = ? AND aluno_id = ? AND status = 'ativo'
+                FOR UPDATE
+            ");
+            $buscarVinculo->execute([$vinculo, $aluno]);
+            if (!$buscarVinculo->fetchColumn()) {
                 throw new DomainException('Vínculo não encontrado.', 404);
             }
-            $s = $this->pdo->prepare('INSERT INTO permissao_acesso (vinculo_profissional_id,categoria_dados,permitido,concedido_em,revogado_em)
-                VALUES (?,?,?,IF(?=1,NOW(),NULL),IF(?=0,NOW(),NULL)) ON DUPLICATE KEY UPDATE
-                permitido=VALUES(permitido),concedido_em=VALUES(concedido_em),revogado_em=VALUES(revogado_em)');
-            $s->execute([$vinculo, $categoria, (int)$permitir, (int)$permitir, (int)$permitir]);
+            // Cada par vínculo/categoria tem uma linha. A nova decisão substitui a data da decisão anterior.
+            $salvarPermissao = $this->pdo->prepare('
+                INSERT INTO permissao_acesso
+                    (vinculo_profissional_id, categoria_dados, permitido, concedido_em, revogado_em)
+                VALUES (?, ?, ?, IF(? = 1, NOW(), NULL), IF(? = 0, NOW(), NULL))
+                ON DUPLICATE KEY UPDATE
+                    permitido = VALUES(permitido),
+                    concedido_em = VALUES(concedido_em),
+                    revogado_em = VALUES(revogado_em)
+            ');
+            $permitido = (int) $permitir;
+            $salvarPermissao->execute([$vinculo, $categoria, $permitido, $permitido, $permitido]);
         });
     }
 

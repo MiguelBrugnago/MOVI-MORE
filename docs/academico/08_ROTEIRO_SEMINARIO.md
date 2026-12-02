@@ -27,11 +27,14 @@ Pergunta condutora: o que acontece entre o aluno selecionar um exercício e esse
 
 ## Resultados para defender
 
-- **Engenharia de Software.** Em `TreinoService::iniciar`, a chamada `copiarRotinaParaTreino` torna visível a fronteira entre abrir a sessão e copiar o plano. No histórico físico, o SQL e os parâmetros de cada filtro podem ser lidos juntos.
+- **Engenharia de Software.** Projete `TreinoService::editarSeriePlanejada`. Ao duplicar, o método retira ID, número e vínculo da linha de origem. O repositório atribui a nova posição ao anexar a cópia. Mostre a verificação das metas e das duas identidades na suíte de integração. [Serviço](../../app/Services/TreinoService.php) · [Teste de duplicação](../../tests/treinos_integracao.php)
 - **Programação II.** É possível seguir a série do formulário até um objeto concreto de medição e, de volta, até os campos persistidos. O exemplo usa a operação real de treino.
 - **Banco de Dados II.** A suíte isolada exercitou integridade referencial, rollback, permissões, cópias e histórico. Nas versões inicial e refatorada, as 12 suítes concluíram com zero falhas. O roteador conservou 31 pares GET e 24 POST.
+- **Interação.** No Chrome, o percurso incluiu pausa, retomada, reinício, recuperação do prazo após recarga e edição de um rascunho durante uma requisição anterior. Concluir a série atualizou o cartão, o contador e o descanso na mesma página. As capturas do painel de descanso encerrado coincidiram antes e depois para as larguras de 390 e 1280 pixels. A comparação visual abrangeu esse componente.
 
 ## Limitações e perspectivas
+
+Quando um exercício aparece em duas posições do treino anterior, cada posição pode ter uma série de número 1. O cartão busca a sugestão por exercício e número de série, por isso pode mostrar os valores da última ocorrência para ambas as posições. Cada série gravada continua vinculada ao seu próprio item do treino. Uma melhoria futura seria definir como associar as ocorrências entre sessões.
 
 O mapa distribui esforço por fatores definidos no projeto. A composição corporal resulta de dados declarados e de fórmulas. Use esses limites para explicar o significado dos números exibidos. Na arquitetura, a consulta de histórico anterior e a coordenação entre rascunho e gravação remota ainda exigem estudo mais aprofundado.
 

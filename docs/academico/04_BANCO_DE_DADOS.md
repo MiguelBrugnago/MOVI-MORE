@@ -76,6 +76,16 @@ A quantidade em gramas pertence à associação entre refeição e alimento. O d
 
 **Leitura de duas consultas.** Em `historico`, o LEFT JOIN conserva avaliações sem uma medida correspondente. Em `TreinoRepository::anterior`, a primeira expressão de tabela comum (CTE) encontra a última data finalizada por exercício com série concluída. A segunda resolve empates pela ordem decrescente do ID do treino com `DENSE_RANK`. Todas as séries concluídas do treino escolhido podem assim alimentar a referência anterior. [Consulta de desempenho anterior](../../app/Repositories/TreinoRepository.php)
 
+**Contagem na lista de rotinas.** Em `listarRotinas`, siga uma rotina com dois itens. O primeiro tem duas séries e o segundo ainda está vazio. Os dois `LEFT JOIN` produzem três linhas antes do agrupamento. [Consulta da lista](../../app/Repositories/TreinoRepository.php)
+
+| Item | Série encontrada |
+|---|---|
+| A | 1 |
+| A | 2 |
+| B | `NULL` |
+
+`COUNT(DISTINCT item.id)` devolve dois exercícios. `COUNT(serie.id)` conta os dois valores preenchidos. Uma rotina recém-criada também aparece, com zero nas duas contagens. O filtro por dono, modo do editor e estado da rotina é aplicado antes de formar os grupos.
+
 ## Integridade, índice e transação
 
 - A FK `serie.treino_exercicio_id` exige um item existente. O índice único `(treino_exercicio_id, numero)` impede duas séries com o mesmo número naquele item. A chave única adicional `(treino_exercicio_id, chave)` protege inclusões com a mesma chave de envio.

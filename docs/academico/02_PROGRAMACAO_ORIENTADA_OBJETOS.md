@@ -30,7 +30,7 @@ classDiagram
     TreinoService --> TreinoRepository : consulta e grava
     TreinoService ..> Rotina : monta selecao
     TreinoService ..> Treino : valida transicao
-    Rotina "1" o-- "0..*" Exercicio : agrega referencias
+    Rotina "0..*" o-- "0..*" Exercicio : agrega referencias
 ~~~
 
 **Encapsulamento.** O ID e o nome de `Exercicio` são privados e imutáveis. O serviço lê o ID pelo método público. Em `Treino`, o estado pode mudar, mas a operação de conclusão exige ao menos uma série concluída. O controller recebe o resultado dessa regra sem alterar diretamente o atributo. [Exercicio](../../app/Models/Exercicio.php) · [Treino::finalizar](../../app/Models/Treino.php)
@@ -75,6 +75,14 @@ classDiagram
 **Herança e polimorfismo.** As duas classes concretas herdam esse algoritmo. A inteira aceita dígitos e converte para inteiro. A decimal aceita uma parte fracionária dentro da precisão configurada e converte para ponto flutuante. O construtor da base chama `$this->formato()` e `$this->converter($valor)` e o PHP seleciona a implementação da instância. Depois a série lê cada objeto pela mesma operação `valor()`. [MetricaInteira](../../app/Models/Metricas/MetricaInteira.php) · [MetricaDecimal](../../app/Models/Metricas/MetricaDecimal.php)
 
 **Percurso para mostrar na IDE.** Em `TreinoService::salvarSerie`, siga `RegistroTreino::execucao` até o construtor de `SerieExecutada`. Para “8 repetições com 12.5 kg”, acompanhe o campo, a flag da modalidade, a precisão e o valor que chega à persistência. Um fracionário no campo de repetições interrompe o fluxo antes da gravação. [RegistroTreino](../../app/Services/RegistroTreino.php)
+
+| Entrada no formulário | Classe instanciada pela série | Resultado de `valor()` |
+|---|---|---|
+| `repeticoes = "8"` em exercício com contagem | `MetricaInteira` | Inteiro 8 |
+| `peso = "12.50"` em exercício com carga | `MetricaDecimal` | Número 12,5 |
+| `peso = ""` no mesmo exercício | `MetricaDecimal` | `null`, inclusive ao concluir a série |
+
+O serviço entrega o resultado ao repositório. Assim é possível seguir a mesma medição desde a criação do objeto até a coluna correspondente da tabela `serie`. [Validação da série](../../app/Models/SerieExecutada.php) · [Gravação pelo serviço](../../app/Services/TreinoService.php)
 
 ## Outro exemplo de encapsulamento
 

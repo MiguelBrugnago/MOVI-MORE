@@ -423,6 +423,21 @@ final class TreinoRepository
         return $this->um('SELECT * FROM rotina WHERE id=? AND usuario_id=?' . ($lock ? ' FOR UPDATE' : ''), [$id, $u]);
     }
 
+    /** Os LEFT JOINs incluem rotinas vazias. Cada item conta uma vez, mesmo com várias séries. */
+    public function listarRotinas(int $usuarioId, bool $modelo, bool $ativas): array
+    {
+        return $this->todos('
+            SELECT rotina.id, rotina.nome, rotina.dia_semana, rotina.ativa,
+                   COUNT(DISTINCT item.id) AS exercicios, COUNT(serie.id) AS series
+            FROM rotina
+            LEFT JOIN rotina_exercicio item ON item.rotina_id = rotina.id
+            LEFT JOIN rotina_serie serie ON serie.rotina_exercicio_id = item.id
+            WHERE rotina.usuario_id = ? AND rotina.modelo_profissional = ? AND rotina.ativa = ?
+            GROUP BY rotina.id
+            ORDER BY COALESCE(rotina.dia_semana, 8), rotina.id DESC
+        ', [$usuarioId, (int) $modelo, (int) $ativas]);
+    }
+
     /**
      * Agrupa os exercícios em ordem com suas séries numeradas e retira as chaves que serão recriadas na
      * cópia.
@@ -574,24 +589,37 @@ final class TreinoRepository
      */
     public function anterior(int $u, int $id): array
     {
-        $resultado = [];
-        // Busca a última sessão concluída com séries para cada exercício do treino atual.
-        $rows = $this->todos("WITH ultimos AS (
-            SELECT x.exercicio_id,MAX(t.finalizado_em) fim FROM treino t JOIN treino_exercicio x ON x.treino_id=t.id
-            WHERE t.usuario_id=? AND t.status='concluido' AND t.id<>?
-            AND x.exercicio_id IN (SELECT exercicio_id FROM treino_exercicio WHERE treino_id=?)
-            AND EXISTS (SELECT 1 FROM serie s WHERE s.treino_exercicio_id=x.id AND s.concluida=1)
-            GROUP BY x.exercicio_id
-        ), candidatos AS (
-            SELECT x.exercicio_id,s.*,DENSE_RANK() OVER (PARTITION BY x.exercicio_id ORDER BY t.id DESC) pos
-            FROM ultimos a JOIN treino t ON t.finalizado_em=a.fim AND t.usuario_id=? AND t.status='concluido' AND t.id<>?
-            JOIN treino_exercicio x ON x.treino_id=t.id AND x.exercicio_id=a.exercicio_id
-            JOIN serie s ON s.treino_exercicio_id=x.id AND s.concluida=1
-        ) SELECT * FROM candidatos WHERE pos=1 ORDER BY exercicio_id,treino_exercicio_id,numero", [$u, $id, $id, $u, $id]);
-        foreach ($rows as $s) {
-            $resultado[$s['exercicio_id']][] = $s;
+        $series = $this->todos("
+            WITH ultima_data AS (
+                -- Só interessam os exercícios da sessão aberta que têm desempenho anterior.
+                SELECT item.exercicio_id, MAX(treino.finalizado_em) AS fim
+                FROM treino
+                JOIN treino_exercicio item ON item.treino_id = treino.id
+                WHERE treino.usuario_id = ? AND treino.status = 'concluido' AND treino.id <> ?
+                  AND item.exercicio_id IN (SELECT exercicio_id FROM treino_exercicio WHERE treino_id = ?)
+                  AND EXISTS (
+                      SELECT 1 FROM serie WHERE treino_exercicio_id = item.id AND concluida = 1
+                  )
+                GROUP BY item.exercicio_id
+            ), candidatos AS (
+                -- Na mesma data e hora, vence o maior ID. Todas as séries desse treino ficam na posição 1.
+                SELECT item.exercicio_id, serie.*,
+                       DENSE_RANK() OVER (PARTITION BY item.exercicio_id ORDER BY treino.id DESC) AS pos
+                FROM ultima_data
+                JOIN treino ON treino.finalizado_em = ultima_data.fim
+                JOIN treino_exercicio item ON item.treino_id = treino.id AND item.exercicio_id = ultima_data.exercicio_id
+                JOIN serie ON serie.treino_exercicio_id = item.id AND serie.concluida = 1
+                WHERE treino.usuario_id = ? AND treino.status = 'concluido' AND treino.id <> ?
+            )
+            SELECT * FROM candidatos WHERE pos = 1
+            ORDER BY exercicio_id, treino_exercicio_id, numero
+        ", [$u, $id, $id, $u, $id]);
+
+        $seriesPorExercicio = [];
+        foreach ($series as $serie) {
+            $seriesPorExercicio[$serie['exercicio_id']][] = $serie;
         }
-        return $resultado;
+        return $seriesPorExercicio;
     }
 
     /**

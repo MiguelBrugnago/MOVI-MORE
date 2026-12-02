@@ -104,6 +104,7 @@ final class RegistroTreino
      */
     public static function execucao(array $post, array $registro, string $estado): array
     {
-        return (new SerieExecutada($post, $registro, $estado))->paraPersistencia();
+        $serie = new SerieExecutada($post, $registro, $estado);
+        return $serie->paraPersistencia();
     }
 }

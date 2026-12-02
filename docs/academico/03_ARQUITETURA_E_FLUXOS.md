@@ -45,8 +45,10 @@ sequenceDiagram
 
 1. Em `GET /rotinas`, a tela permite criar uma rotina própria. `POST /rotinas` fixa a ação `criar`, chama `salvar` e entra em `TreinoService::rotina`.
 2. O serviço compõe o dono a partir da sessão e valida o cabeçalho. O repositório insere a rotina em transação. O ID permite reabrir seu editor.
-3. `POST /rotinas/adicionar` fixa a ação `adicionar`. O serviço localiza e bloqueia a rotina do dono, verifica o modo de edição e se ela está ativa. `adicionarExercicios` valida o lote e grava as posições.
+3. Na edição de uma rotina pessoal, o seletor de exercícios envia `POST /rotinas/salvar` com `acao=adicionar`. A rota alternativa `POST /rotinas/adicionar` fixa essa mesma ação. O serviço localiza e bloqueia a rotina do dono, verifica o modo de edição e se ela está ativa. `adicionarExercicios` valida o lote e grava as posições.
 4. No editor, a ação `serie_adicionar` localiza o item da rotina. `RegistroTreino::metas` filtra campos pela modalidade e a série planejada recebe o próximo número. [Controller](../../app/Controllers/RotinaController.php) · [Serviço](../../app/Services/TreinoService.php) · [Validação](../../app/Services/RegistroTreino.php)
+
+Ao duplicar uma série planejada em `POST /rotinas/salvar`, o serviço bloqueia a rotina do dono, procura o item dentro dela e entrega a operação a `editarSeriePlanejada`. A busca da série exige o ID do item. A cópia conserva as metas, recebe novo ID e ocupa a próxima posição desse item. Ao voltar à lista, `RotinaController::index` pede ao repositório as quantidades de exercícios e séries para a view. [Edição](../../app/Services/TreinoService.php) · [Listagem](../../app/Repositories/TreinoRepository.php)
 
 ## Iniciar o treino e registrar uma série
 
@@ -58,6 +60,6 @@ sequenceDiagram
 
 ## Finalizar e consultar o histórico
 
-`POST /treinos/finalizar` fixa a ação e segue o mesmo controle de sessão, token e propriedade. O serviço consulta `possuiSerieConcluida`. Um treino ativo sem série concluída recebe 422. Na conclusão válida, `finalizarTreino` grava o horário do banco, a observação e limpa o descanso. Uma segunda finalização encontra a transição já aplicada. O treino concluído passa a atender ao filtro da consulta de histórico. [Modelo](../../app/Models/Treino.php) · [Persistência e histórico](../../app/Repositories/TreinoRepository.php)
+O formulário de finalização envia `POST /treinos/salvar` com `acao=finalizar`. A rota alternativa `POST /treinos/finalizar` fixa essa mesma ação. Ambas passam pelas verificações de sessão, token e propriedade. O serviço consulta `possuiSerieConcluida`. Um treino ativo sem série concluída recebe 422. Na conclusão válida, `finalizarTreino` grava o horário do banco, a observação e limpa o descanso. Uma segunda finalização encontra a transição já aplicada. O treino concluído passa a atender ao filtro da consulta de histórico. [Modelo](../../app/Models/Treino.php) · [Persistência e histórico](../../app/Repositories/TreinoRepository.php)
 
 **Percurso de erro para ensaiar.** Tente finalizar um treino vazio. Observe a mensagem, retorne ao treino e conclua uma série. Essa sequência permite explicar a diferença entre o modelo lançar uma exceção, a transação reverter e o controller atribuir um status HTTP.

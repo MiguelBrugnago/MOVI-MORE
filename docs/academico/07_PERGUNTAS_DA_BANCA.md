@@ -24,6 +24,8 @@
 
 **10. Como se calcula a progressão de nível?** A tela multiplica por dez o número de sessões elegíveis e calcula `1 + intdiv($xpTotal, 100)`. Dez sessões elegíveis geram nível 2. Uma sessão com várias séries continua valendo dez pontos. [Contagem](../../app/Repositories/ProgressoRepository.php) · [Fórmula](../../app/Views/metas.php)
 
+**Exercício de leitura de SQL.** Uma rotina tem dois itens. O primeiro possui três séries e o segundo ainda está vazio. Quantos exercícios e séries o aluno verá? Dois exercícios e três séries. O agrupamento conta cada ID de item distinto e somente IDs de série preenchidos. Mostre onde o segundo item permanece no resultado. [TreinoRepository::listarRotinas](../../app/Repositories/TreinoRepository.php)
+
 ## Avançadas
 
 **11. Que problema o bloqueio da conta resolve antes de procurar o treino ativo?** Sem serializar essa decisão, duas requisições poderiam consultar o mesmo estado inicial. A transação bloqueia a conta, verifica a sessão e cria o treino apenas quando necessário. [TreinoService::iniciar](../../app/Services/TreinoService.php)

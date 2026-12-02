@@ -6,6 +6,8 @@ O aluno monta uma sequência de ocorrências de exercícios. Pode repetir o mesm
 
 Ao abrir um treino pela rotina, a sessão copia as metas, a ordem dos itens e o nome do exercício. Alterar a rotina depois afeta o planejamento futuro. O usuário pode iniciar um treino livre, acrescentar exercícios e registrar séries pendentes, concluídas ou ignoradas. A modalidade determina quais valores podem ser preenchidos. O treino exige ao menos uma série concluída para finalizar. Uma edição posterior deve conservar pelo menos uma. [Cópia, gravação e finalização](../../app/Services/TreinoService.php) · [Treino::autorizar](../../app/Models/Treino.php)
 
+No editor, duplicar uma série planejada conserva seu tipo e suas metas. A cópia ganha um novo número ao fim do item. Ao substituir o exercício daquele item, a carga alvo é limpa e as metas incompatíveis com a nova modalidade também são apagadas. Selecionar novamente o mesmo exercício conserva o planejamento. Ao converter uma rotina pessoal em modelo profissional, a presença de um exercício privado ou inativo interrompe a cópia inteira. [TreinoService::editarSeriePlanejada, itemRotina e duplicarRotina](../../app/Services/TreinoService.php)
+
 ## Cronômetro e rascunhos
 
 | Ação | Efeito observável e fonte do estado |

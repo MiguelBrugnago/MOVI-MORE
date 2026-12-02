@@ -18,11 +18,15 @@ Use o salvamento de uma série para distinguir três perguntas. Quem enviou o pe
 | Validação de domínio | [RegistroTreino::metas](../../app/Services/RegistroTreino.php) e [SerieExecutada](../../app/Models/SerieExecutada.php) | A modalidade define campos permitidos. Repetições mínimas acima das máximas geram erro. Ao concluir uma série, as métricas habilitadas são exigidas, com exceção da carga. |
 | Tratamento de erros | [RotinaController::post e erro](../../app/Controllers/RotinaController.php) | Entrada inválida recebe 422. A exceção de domínio traz o status, como 404 ou 409. Uma exceção PDO gera log e mensagem genérica com 503 neste fluxo. |
 
+**SQL injection e XSS ocorrem em etapas distintas.** Ao salvar o perfil, `salvarPerfil` percorre uma lista de colunas definida no repositório. O nome de cada coluna compõe a instrução SQL e o conteúdo correspondente segue como parâmetro de PDO. Ao exibir o nome de uma rotina, a proteção relevante passa a ser o escape na saída HTML. A suíte HTTP confere a resposta renderizada. [Gravação do perfil](../../app/Repositories/PerfilFisicoRepository.php) · [Auxiliar de escape](../../app/Views/treinos/campos.php) · [Teste HTTP](../../tests/treinos_http.php)
+
 ## Propriedade e acesso profissional
 
 A rotina e o treino são buscados com **ID do registro e ID da conta autenticada**. Depois, a busca do item usa seu ID e o ID do pai. Na edição de série, a consulta ainda exige a série dentro do item. Assim o escopo atravessa todas as relações da escrita. [TreinoService::sessao e salvarSerie](../../app/Services/TreinoService.php) · [TreinoRepository::treino, item e serieDoItem](../../app/Repositories/TreinoRepository.php)
 
 Para uma leitura profissional, a consulta `autorizado` exige perfil profissional ativo, duas contas ativas, vínculo ativo, categoria concedida e ausência de revogação. A data da concessão deve alcançar o início do vínculo atual. Renovar um vínculo exige consentimento aplicável ao novo período. `permitir` aceita as categorias físico, saúde, treinos e nutrição e bloqueia o vínculo do aluno ao alterá-las. Os fluxos que chamam `registrarLeitura` deixam registro do leitor, do aluno e do recurso consultado. [Vínculos e auditoria](../../app/Repositories/VinculoProfissionalRepository.php) · [Leitura do aluno](../../app/Controllers/AlunoController.php)
+
+Por exemplo, ao revogar a categoria de treinos, `permitir` grava zero em `permitido`, limpa `concedido_em` e preenche `revogado_em` com o horário do banco. No próximo pedido do mapa daquele aluno, `AnaliseTreinoController::index` consulta a categoria e devolve 403. O vínculo pode continuar ativo para as demais categorias concedidas. [Gravação e consulta da permissão](../../app/Repositories/VinculoProfissionalRepository.php) · [Controller da análise](../../app/Controllers/AnaliseTreinoController.php)
 
 Enviar um modelo ao aluno exige vínculo ativo. Consultar o histórico dele requer a permissão correspondente. No aceite, o serviço também verifica destinatário, estado da proposta e disponibilidade do catálogo antes de criar a rotina. [PropostaService](../../app/Services/PropostaService.php)
 

@@ -15,7 +15,7 @@ const restartButton = document.querySelector('[data-rest-restart]');
 const soundButton = document.querySelector('[data-rest-sound]');
 const presets = document.querySelectorAll('[data-rest-preset]');
 const totalSeries = section?.querySelector('[data-total-series]');
-const family = 'movi-treino:' + (section?.dataset.sessao ?? '') + ':';
+const prefixoRascunho = 'movi-treino:' + (section?.dataset.sessao ?? '') + ':';
 /** Formata segundos inteiros para o relógio do treino ou do descanso.
  * @param {number} seconds Tempo restante ou decorrido em segundos.
  * @param {boolean} [showHours=false] Exibe as horas mesmo antes da primeira hora.
@@ -28,12 +28,12 @@ const format = (seconds, showHours = false) => {
     return sections.map((value) => String(value).padStart(2, '0')).join(':');
 };
 // Os prazos do controller vêm em segundos Unix. Date.now() mede milissegundos.
-const now = () => Math.floor(Date.now() / 1000);
-let end = Number(rest?.dataset.descanso ?? 0);
-let paused = 0;
+const agoraEmSegundos = () => Math.floor(Date.now() / 1000);
+let prazoDescanso = Number(rest?.dataset.descanso ?? 0);
+let segundosPausados = 0;
 let duracaoDescanso = 0;
 let duracaoPredefinida = 0;
-let restFinished = end > 0 && end <= now();
+let descansoConcluido = prazoDescanso > 0 && prazoDescanso <= agoraEmSegundos();
 let enviandoDescanso = false;
 let salvamentoEmAndamento = false;
 let soundEnabled = false;
@@ -61,24 +61,24 @@ function playRestSound() {
     }
 }
 
-const restKey = family + 'rest-visual';
+const chaveVisualDescanso = prefixoRascunho + 'rest-visual';
 function guardarDuracaoVisual() {
     // A aba guarda apenas a duração visual. O prazo continua vindo do servidor.
-    if (end > now() && duracaoDescanso) {
-        guardarRascunho(restKey, { end, duration: duracaoDescanso, preset: duracaoPredefinida });
+    if (prazoDescanso > agoraEmSegundos() && duracaoDescanso) {
+        guardarRascunho(chaveVisualDescanso, { end: prazoDescanso, duration: duracaoDescanso, preset: duracaoPredefinida });
     } else {
-        removerRascunho(restKey);
+        removerRascunho(chaveVisualDescanso);
     }
 }
 
 /** Atualiza os relógios a partir dos instantes absolutos e anuncia o fim do descanso uma única vez. */
 function atualizarRelogios() {
-    const current = now();
+    const current = agoraEmSegundos();
     if (start) start.textContent = format(current - Number(start.dataset.inicio), true);
     if (!rest) return;
-    const remaining = paused || Math.max(0, end - current);
-    if (end && !remaining && !restFinished && !enviandoDescanso) {
-        restFinished = true;
+    const remaining = segundosPausados || Math.max(0, prazoDescanso - current);
+    if (prazoDescanso && !remaining && !descansoConcluido && !enviandoDescanso) {
+        descansoConcluido = true;
         guardarDuracaoVisual();
         statusRest.textContent = 'Descanso concluído.';
         playRestSound();
@@ -93,17 +93,17 @@ function atualizarRelogios() {
     restPercent.hidden = remaining > 0 && !duracaoDescanso;
     restPercent.textContent = `${Math.round(100 * progress)}% restante`;
     let estadoVisual = 'idle';
-    if (paused) {
+    if (segundosPausados) {
         estadoVisual = 'paused';
     } else if (remaining) {
         estadoVisual = 'running';
-    } else if (restFinished) {
+    } else if (descansoConcluido) {
         estadoVisual = 'finished';
     }
     restVisual.dataset.state = estadoVisual;
     restState.textContent = { paused: 'Pausado', running: 'Em andamento', finished: 'Concluído', idle: 'Aguardando' }[restVisual.dataset.state];
 
-    pauseButton.textContent = paused ? 'Retomar' : 'Pausar';
+    pauseButton.textContent = segundosPausados ? 'Retomar' : 'Pausar';
     pauseButton.disabled = !remaining;
     endButton.disabled = !remaining;
     restartButton.disabled = !duracaoDescanso;
@@ -145,9 +145,9 @@ async function enviarDescanso(form, seconds, action, preset = 0) {
     let message;
     try {
         const data = await enviarFormulario(form, null, { segundos: String(action === 'pause' ? 0 : seconds) });
-        end = Number(data.descanso ?? 0);
-        paused = action === 'pause' ? seconds : 0;
-        restFinished = false;
+        prazoDescanso = Number(data.descanso ?? 0);
+        segundosPausados = action === 'pause' ? seconds : 0;
+        descansoConcluido = false;
         if (action === 'start' || action === 'restart') {
             duracaoDescanso = seconds;
             duracaoPredefinida = preset;
@@ -198,8 +198,8 @@ const removerRascunho = (key) => {
 };
 
 if (rest) {
-    const saved = lerRascunho(restKey);
-    if (end > now() && saved?.end === end && Number.isInteger(saved.duration) && saved.duration > 0) {
+    const saved = lerRascunho(chaveVisualDescanso);
+    if (prazoDescanso > agoraEmSegundos() && saved?.end === prazoDescanso && Number.isInteger(saved.duration) && saved.duration > 0) {
         duracaoDescanso = saved.duration;
         duracaoPredefinida = saved.preset;
     }
@@ -207,8 +207,8 @@ if (rest) {
     for (const element of [pauseButton, restartButton, soundButton, restState]) element.hidden = false;
     pauseButton.addEventListener('click', () => {
         const form = pauseButton.form;
-        if (paused) return enviarDescanso(form, paused, 'resume');
-        const remaining = end - now();
+        if (segundosPausados) return enviarDescanso(form, segundosPausados, 'resume');
+        const remaining = prazoDescanso - agoraEmSegundos();
         if (remaining > 0) enviarDescanso(form, remaining, 'pause');
     });
     restartButton.addEventListener('click', () => enviarDescanso(restartButton.form, duracaoDescanso, 'restart', duracaoPredefinida));
@@ -258,11 +258,27 @@ if (start || rest) {
     });
 }
 
+/** Uma edição que devolve o mesmo prazo preserva a pausa e a duração exibidas nesta página. */
+function atualizarDescansoAposSerie(resposta) {
+    if (!rest) return;
+    const prazoRecebido = Number(resposta.descanso ?? 0);
+    if (resposta.descansoIniciado || prazoRecebido !== prazoDescanso) {
+        prazoDescanso = prazoRecebido;
+        segundosPausados = 0;
+        duracaoDescanso = Number(resposta.descansoIniciado ?? 0);
+        duracaoPredefinida = 0;
+        descansoConcluido = !resposta.descansoIniciado && prazoRecebido > 0 && prazoRecebido <= agoraEmSegundos();
+        guardarDuracaoVisual();
+        if (resposta.descansoIniciado) statusRest.textContent = 'Descanso iniciado.';
+    }
+    atualizarRelogios();
+}
+
 /** Liga eventos nos cartões novos ou já existentes e recupera o rascunho de cada série pelo treino, item e série.
  * @param {Document|DocumentFragment} [root=document] Página inicial ou fragmento HTML devolvido pelo servidor. */
 function ativarFormulariosDeSerie(root = document) {
     for (const form of root.querySelectorAll('[data-serie-form]')) {
-        const key = family + form.dataset.item + ':' + form.dataset.serie;
+        const chaveRascunho = prefixoRascunho + form.dataset.item + ':' + form.dataset.serie;
         const fields = editable(form);
         const status = form.querySelector('[data-save-status]');
         const chave = form.elements.namedItem('chave');
@@ -277,20 +293,22 @@ function ativarFormulariosDeSerie(root = document) {
             }
             return valores;
         }
-        const draft = lerRascunho(key);
-        if (draft) {
-            for (const field of fields) if (typeof draft[field.name] === 'string') field.value = draft[field.name];
-            if (chave && /^[a-f0-9]{32}$/.test(draft.chave ?? '')) chave.value = draft.chave;
+        const rascunho = lerRascunho(chaveRascunho);
+        if (rascunho) {
+            for (const campo of fields) {
+                if (typeof rascunho[campo.name] === 'string') campo.value = rascunho[campo.name];
+            }
+            if (chave && /^[a-f0-9]{32}$/.test(rascunho.chave ?? '')) chave.value = rascunho.chave;
             form.closest('details').open = true;
             status.textContent = 'Rascunho recuperado nesta aba. Salve para enviar ao servidor.';
         }
-        const store = () => {
-            const values = lerCamposEditaveis();
-            if (chave) values.chave = chave.value;
-            guardarRascunho(key, values);
-        };
+        function guardarEdicaoLocal() {
+            const valores = lerCamposEditaveis();
+            if (chave) valores.chave = chave.value;
+            guardarRascunho(chaveRascunho, valores);
+        }
         // Só séries pendentes já existentes têm salvamento automático. Uma série nova aguarda o envio explícito.
-        const salvarRascunhoPendente = async () => {
+        async function salvarRascunhoPendente() {
             if (!form.isConnected || !form.checkValidity()) return;
             if (salvamentoEmAndamento) {
                 envioAgendado = window.setTimeout(salvarRascunhoPendente, 600);
@@ -303,7 +321,7 @@ function ativarFormulariosDeSerie(root = document) {
                 await enviarFormulario(form, null, { estado: 'pendente', modo: 'rascunho' });
                 // Se houve outra edição durante o envio, a aba ainda precisa do rascunho.
                 if (fields.every((campo) => campo.value === valoresEnviados[campo.name])) {
-                    removerRascunho(key);
+                    removerRascunho(chaveRascunho);
                     status.textContent = 'Rascunho salvo no treino.';
                 }
             } catch (error) {
@@ -311,25 +329,26 @@ function ativarFormulariosDeSerie(root = document) {
             } finally {
                 salvamentoEmAndamento = false;
             }
-        };
-        const changed = () => {
-            store();
+        }
+        function registrarEdicao() {
+            guardarEdicaoLocal();
             if (autosave) {
                 window.clearTimeout(envioAgendado);
                 // O intervalo depois da última edição evita uma requisição a cada tecla.
                 envioAgendado = window.setTimeout(salvarRascunhoPendente, 950);
             }
-        };
-        form.addEventListener('input', changed);
-        form.querySelectorAll('[data-preencher]').forEach((button) =>
-            button.addEventListener('click', (event) => {
-                for (const [name, value] of Object.entries(JSON.parse(event.currentTarget.dataset.preencher))) {
+        }
+        form.addEventListener('input', registrarEdicao);
+        for (const botao of form.querySelectorAll('[data-preencher]')) {
+            botao.addEventListener('click', () => {
+                const valores = JSON.parse(botao.dataset.preencher);
+                for (const [name, value] of Object.entries(valores)) {
                     const input = form.elements.namedItem(name);
                     if (input) input.value = value;
                 }
-                changed();
-            }),
-        );
+                registrarEdicao();
+            });
+        }
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
             if (salvamentoEmAndamento) {
@@ -338,13 +357,13 @@ function ativarFormulariosDeSerie(root = document) {
             }
             salvamentoEmAndamento = true;
             window.clearTimeout(envioAgendado);
-            store();
+            guardarEdicaoLocal();
             status.textContent = 'Salvando…';
             try {
                 const request = enviarFormulario(form, event.submitter);
                 form.inert = true;
                 const data = await request;
-                removerRascunho(key);
+                removerRascunho(chaveRascunho);
                 if (!data.serie) {
                     window.location.reload();
                     return;
@@ -359,19 +378,7 @@ function ativarFormulariosDeSerie(root = document) {
                 if (totalSeries) {
                     totalSeries.textContent = section.querySelectorAll('[data-serie-card][data-estado="concluida"]').length;
                 }
-                if (rest) {
-                    const updatedEnd = Number(data.descanso ?? 0);
-                    if (data.descansoIniciado || updatedEnd !== end) {
-                        end = updatedEnd;
-                        paused = 0;
-                        duracaoDescanso = Number(data.descansoIniciado ?? 0);
-                        duracaoPredefinida = 0;
-                        restFinished = !data.descansoIniciado && end > 0 && end <= now();
-                        guardarDuracaoVisual();
-                        if (data.descansoIniciado) statusRest.textContent = 'Descanso iniciado.';
-                    }
-                    atualizarRelogios();
-                }
+                atualizarDescansoAposSerie(data);
                 updated.querySelector('summary')?.focus({ preventScroll: true });
             } catch (error) {
                 status.textContent = error.message + ' Seus valores continuam no formulário.';

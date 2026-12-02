@@ -54,6 +54,17 @@ $this->valor = $this->converter($valor);
 
 **Pergunta da banca.** Onde se observa a escolha da implementação em tempo de execução? Nas chamadas a `formato()` e `converter()` pelo construtor da classe base. O método público `valor()` devolve o resultado já validado.
 
+**Da composição à persistência.** Composição é a relação em que o objeto controla suas partes. Abra `RegistroTreino::execucao` e acompanhe estas duas linhas. [RegistroTreino](../../app/Services/RegistroTreino.php) · [SerieExecutada](../../app/Models/SerieExecutada.php)
+
+~~~php
+$serie = new SerieExecutada($post, $registro, $estado);
+return $serie->paraPersistencia();
+~~~
+
+1. No construtor, acompanhe a entrada `peso = "12.50"` de um exercício que aceita carga. A série cria a métrica decimal e a guarda em sua coleção privada.
+2. Volte a `paraPersistencia()`. O método percorre as medições e entrega ao serviço o valor de cada campo. Se a carga estiver em branco, o valor permanece nulo.
+3. Por que a rotina e a série tratam suas partes de modos diferentes? A rotina recebe referências a exercícios do catálogo. Cada série cria suas próprias medições a partir daquele registro.
+
 ## 5. Relações, PDO e CRUD · intermediário
 
 **Conceito e finalidade.** CRUD compreende criação, leitura, atualização e exclusão. PDO envia instruções e seus parâmetros ao MySQL. Uma chave estrangeira identifica a entidade à qual a linha pertence. Veja [PerfilFisicoRepository::salvarAvaliacao, historico e excluir](../../app/Repositories/PerfilFisicoRepository.php).
@@ -63,7 +74,7 @@ $sql .= ' AND avaliacao.id = ?';
 $parametros[] = $id;
 ~~~
 
-**Percurso.** 1. A leitura começa filtrada pelo dono. 2. Se houver ID, o método acrescenta o filtro e o valor na mesma ordem. 3. O LEFT JOIN devolve as medidas e o PHP as agrupa por avaliação. Cadastre peso e altura na mesma data para distinguir uma avaliação de duas medidas.
+**Percurso.** 1. A leitura começa filtrada pelo dono. 2. Se houver ID, o método acrescenta o filtro e o valor na mesma ordem. 3. O LEFT JOIN devolve as medidas e o PHP as agrupa por avaliação. Registre peso e cintura na mesma avaliação para observar duas medidas ligadas ao mesmo registro. A altura é cadastrada no perfil físico.
 
 **Pergunta da banca.** Por que filtrar pelo usuário se a avaliação já tem chave primária? A chave distingue registros. O filtro pelo dono restringe quais deles a conta pode consultar.
 
@@ -115,5 +126,19 @@ $musculo['equivalentes'] += $quantidade * $fator;
 **Percurso.** 1. A análise seleciona séries de trabalho. 2. Relaciona o exercício aos músculos do catálogo. 3. Aplica o fator de cada papel. Quatro séries com um músculo secundário somam duas séries equivalentes para ele.
 
 **Pergunta da banca.** É possível somar todas as contribuições musculares para obter o total de séries da sessão? Uma série pode contribuir para vários músculos. O total da sessão é contado sobre as execuções antes dessa distribuição.
+
+## 10. Histórico anterior e empates · avançado
+
+Uma função de janela classifica linhas relacionadas e permite que cada série continue no resultado. O editor usa isso para recuperar as referências do último treino concluído por exercício. Leia `TreinoRepository::anterior`, em especial a seleção feita em `candidatos`. [Consulta do histórico anterior](../../app/Repositories/TreinoRepository.php)
+
+~~~sql
+DENSE_RANK() OVER (PARTITION BY item.exercicio_id ORDER BY treino.id DESC) AS pos
+~~~
+
+1. A primeira consulta dá a última data e hora elegível por exercício. Considere dois treinos do aluno com o mesmo exercício, ambos encerrados às 18h do mesmo dia.
+2. Suponha que o treino 40 tenha uma série concluída e o treino 41 tenha duas. Naquele horário, a ordenação decrescente põe as duas linhas do treino 41 na posição 1.
+3. O filtro `pos = 1` conserva ambas. O PHP agrupa as linhas por exercício para o editor poder mostrar a referência de cada número de série.
+
+**Pergunta da banca.** O que se perderia com um único `LIMIT 1` no resultado? O banco devolveria uma linha para toda a consulta. O editor precisa recuperar várias séries e pode mostrar exercícios vindos de treinos anteriores diferentes.
 
 Para ensaiar, siga os [fluxos HTTP](03_ARQUITETURA_E_FLUXOS.md), desenhe o [modelo de dados](04_BANCO_DE_DADOS.md) e explique as [regras de cada módulo](06_FUNCIONALIDADES_E_REGRAS.md). Termine com as [perguntas da banca](07_PERGUNTAS_DA_BANCA.md) e o [roteiro de apresentação](08_ROTEIRO_SEMINARIO.md).
