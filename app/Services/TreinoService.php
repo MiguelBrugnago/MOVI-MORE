@@ -6,7 +6,7 @@ namespace App\Services;
 
 use InvalidArgumentException;
 
-use App\Repositories\TreinoRepository as Repo;
+use App\Repositories\TreinoRepository;
 use App\Models\Exercicio;
 use App\Models\Rotina;
 use App\Models\Treino;
@@ -22,9 +22,9 @@ final class TreinoService
     /**
      * Recebe o repositório que mantém as operações de cada treino na mesma conexão.
      *
-     * @param Repo $db Repositório usado para executar as operações de persistência.
+     * @param TreinoRepository $db Repositório usado para executar as operações de persistência.
      */
-    public function __construct(private Repo $db)
+    public function __construct(private TreinoRepository $db)
     {
     }
 
@@ -32,14 +32,14 @@ final class TreinoService
      * Localiza um exercício ativo e acessível ao dono. Um usuário nulo restringe a seleção ao catálogo
      * público.
      *
-     * @param int $e Identificador do exercício no catálogo.
-     * @param ?int $u ID da conta proprietária dos dados.
+     * @param int $exercicioId Identificador do exercício no catálogo.
+     * @param ?int $usuarioId ID da conta proprietária dos dados.
      * @return array<string,scalar|null>
      * @throws DomainException Exercício indisponível.
      */
-    private function exercicio(int $e, ?int $u): array
+    private function exercicio(int $exercicioId, ?int $usuarioId): array
     {
-        return $this->db->exercicioDisponivel($e, $u)
+        return $this->db->exercicioDisponivel($exercicioId, $usuarioId)
             ?? throw new DomainException('Exercício indisponível.', 404);
     }
 
@@ -78,63 +78,31 @@ final class TreinoService
                 $dono['profissional_id'] = $this->db->profissionalAtivo($u, true)
                     ?? throw new DomainException('Perfil profissional inativo.', 403);
             }
-            /** Valida nome, descrição, dia e objetivo somente nas ações que precisam salvar o cabeçalho. */
-            $meta = static fn (?string $objetivo = null) => [
-                'nome' => RegistroTreino::texto($p['nome'] ?? null, 150, 2),
-                'descricao' => RegistroTreino::texto($p['descricao'] ?? null, 4000),
-                'dia_semana' => RegistroTreino::numero($p['dia_semana'] ?? null, 1, 7),
-                // Formulários antigos não enviam o objetivo e devem preservar o valor salvo.
-                'objetivo' => RegistroTreino::texto($p['objetivo'] ?? $objetivo, 80),
-            ];
             if ($acao === 'criar') {
-                return $this->db->inserir('rotina', $dono + $meta());
+                return $this->db->inserir('rotina', $dono + $this->cabecalhoRotina($p));
             }
             $id = self::id($p, 'rotina_id');
             // O dono vem da sessão. O bloqueio mantém o planejamento estável enquanto exercícios ou séries mudam de posição.
-            $r = $this->db->rotina($id, $u, true) ?? throw new DomainException('Rotina não encontrada.', 404);
+            $rotinaSalva = $this->db->rotina($id, $u, true) ?? throw new DomainException('Rotina não encontrada.', 404);
             // O profissional pode aproveitar uma rotina que já usava na própria conta.
-            $copiarPessoal = $modelo && $acao === 'copiar_pessoal' && !$r['modelo_profissional'];
-            if ((bool) $r['modelo_profissional'] !== $modelo && !$copiarPessoal) {
+            $copiarPessoal = $modelo && $acao === 'copiar_pessoal' && !$rotinaSalva['modelo_profissional'];
+            if ((bool) $rotinaSalva['modelo_profissional'] !== $modelo && !$copiarPessoal) {
                 throw new DomainException('Rotina não encontrada.', 404);
             }
             if ($acao === 'arquivar' || $acao === 'restaurar') {
                 $this->db->atualizar('rotina', $id, ['ativa' => (int)($acao === 'restaurar')]);
                 return $id;
             }
-            // Copia exercícios e séries na mesma transação da nova rotina.
             if ($acao === 'duplicar' || $copiarPessoal) {
-                $itens = $this->db->planejamento($id);
-                if ($copiarPessoal) {
-                    foreach ($itens as $item) {
-                        if (!$this->db->exercicioDisponivel((int) $item['exercicio_id'], null, true)) {
-                            throw new DomainException('A rotina contém um exercício privado ou inativo. Use apenas exercícios públicos ativos no modelo.', 422);
-                        }
-                    }
-                }
-                $campos = array_intersect_key($r, array_flip(['nome', 'descricao', 'objetivo', 'dia_semana']));
-                $novo = $this->db->inserir('rotina', $dono + $campos);
-                $this->db->copiarPlanejamento($novo, $itens);
-                return $novo;
+                return $this->duplicarRotina($rotinaSalva, $dono, $copiarPessoal);
             }
-            if (!$r['ativa']) {
+            if (!$rotinaSalva['ativa']) {
                 throw new DomainException('Restaure a rotina para editá-la.', 409);
             }
             if ($acao === 'editar') {
-                $this->db->atualizar('rotina', $id, $meta($r['objetivo']));
+                $this->db->atualizar('rotina', $id, $this->cabecalhoRotina($p, $rotinaSalva['objetivo']));
             } elseif ($acao === 'adicionar') {
-                $ids = $p['exercicios'] ?? [$p['exercicio_id'] ?? null];
-                if (!is_array($ids) || !$ids) {
-                    throw new InvalidArgumentException('Selecione exercícios.');
-                }
-                $rotina = new Rotina((bool) $r['ativa']);
-                foreach ($ids as $e) {
-                    $dados = $this->exercicio(self::id(['e' => $e], 'e'), $modelo ? null : $u);
-                    $rotina->adicionar(new Exercicio((int) $dados['id'], $dados['nome']));
-                }
-                // A seleção inteira já foi validada. A transação grava as posições em sequência ou desfaz o lote.
-                foreach ($rotina->exercicios() as $exercicio) {
-                    $this->db->anexar('rotina_exercicio', 'rotina_id', $id, 'ordem', ['exercicio_id' => $exercicio->id()]);
-                }
+                $this->adicionarExercicios($id, $rotinaSalva, $p, $modelo ? null : $u);
             } else {
                 $this->itemRotina($id, $modelo ? null : $u, $p, $acao);
             }
@@ -142,67 +110,136 @@ final class TreinoService
         });
     }
 
+    /** Copia o cabeçalho e o planejamento na transação que já bloqueou a rotina de origem. */
+    private function duplicarRotina(array $origem, array $dono, bool $converterEmModelo): int
+    {
+        $itens = $this->db->planejamento((int) $origem['id']);
+        if ($converterEmModelo) {
+            foreach ($itens as $item) {
+                if (!$this->db->exercicioDisponivel((int) $item['exercicio_id'], null, true)) {
+                    throw new DomainException('A rotina contém um exercício privado ou inativo. Use apenas exercícios públicos ativos no modelo.', 422);
+                }
+            }
+        }
+        $novaRotinaId = $this->db->inserir('rotina', $dono + [
+            'nome' => $origem['nome'],
+            'descricao' => $origem['descricao'],
+            'objetivo' => $origem['objetivo'],
+            'dia_semana' => $origem['dia_semana'],
+        ]);
+        $this->db->copiarPlanejamento($novaRotinaId, $itens);
+        return $novaRotinaId;
+    }
+
+    /** Formulários antigos de edição podem omitir o objetivo já salvo. */
+    private function cabecalhoRotina(array $campos, ?string $objetivoAtual = null): array
+    {
+        return [
+            'nome' => RegistroTreino::texto($campos['nome'] ?? null, 150, 2),
+            'descricao' => RegistroTreino::texto($campos['descricao'] ?? null, 4000),
+            'dia_semana' => RegistroTreino::numero($campos['dia_semana'] ?? null, 1, 7),
+            'objetivo' => RegistroTreino::texto($campos['objetivo'] ?? $objetivoAtual, 80),
+        ];
+    }
+
+    /** Valida a seleção inteira antes de gravar suas posições na transação da rotina. */
+    private function adicionarExercicios(int $rotinaId, array $rotinaSalva, array $campos, ?int $usuarioId): void
+    {
+        $selecionados = $campos['exercicios'] ?? [$campos['exercicio_id'] ?? null];
+        if (!is_array($selecionados) || !$selecionados) {
+            throw new InvalidArgumentException('Selecione exercícios.');
+        }
+        $rotina = new Rotina((bool) $rotinaSalva['ativa']);
+        foreach ($selecionados as $selecionado) {
+            $exercicioId = self::id(['exercicio_id' => $selecionado], 'exercicio_id');
+            $dados = $this->exercicio($exercicioId, $usuarioId);
+            $rotina->adicionar(new Exercicio((int) $dados['id'], $dados['nome']));
+        }
+        foreach ($rotina->exercicios() as $exercicio) {
+            $this->db->anexar('rotina_exercicio', 'rotina_id', $rotinaId, 'ordem', ['exercicio_id' => $exercicio->id()]);
+        }
+    }
+
     /**
      * Localiza o exercício dentro da rotina bloqueada e aplica mudanças de ordem, descanso, metas ou
      * séries somente nesse item.
      *
-     * @param int $id Identificador do registro consultado ou alterado.
-     * @param ?int $u ID da conta proprietária dos dados.
-     * @param array $p Campos de entrada identificados pelo nome no formulário ou na URL.
+     * @param int $rotinaId ID da rotina já bloqueada na transação.
+     * @param ?int $usuarioId Um ID permite exercícios privados do dono. Um modelo usa somente o catálogo público.
+     * @param array $campos Dados do formulário.
      * @param string $acao Operação solicitada pelo formulário.
      * @throws DomainException Item não encontrado.
      * @throws InvalidArgumentException Ação inválida.
      */
-    private function itemRotina(int $id, ?int $u, array $p, string $acao): void
+    private function itemRotina(int $rotinaId, ?int $usuarioId, array $campos, string $acao): void
     {
-        $item = self::id($p, 'item_id');
+        $itemId = self::id($campos, 'item_id');
         // A busca combina item e rotina para impedir que uma edição atinja o exercício de outro planejamento.
-        $x = $this->db->item($item, $id, true)
+        $item = $this->db->item($itemId, $rotinaId, true)
             ?? throw new DomainException('Item não encontrado.', 404);
         switch ($acao) {
             case 'item_salvar':
-                $this->db->atualizar('rotina_exercicio', $item, [
-                    'descanso_segundos' => RegistroTreino::numero($p['descanso_segundos'] ?? null, 0, 86400),
-                    'grupo' => RegistroTreino::numero($p['grupo'] ?? null, 1, 99999),
-                    'observacao' => RegistroTreino::texto($p['observacao'] ?? null, 4000),
+                $this->db->atualizar('rotina_exercicio', $itemId, [
+                    'descanso_segundos' => RegistroTreino::numero($campos['descanso_segundos'] ?? null, 0, 86400),
+                    'grupo' => RegistroTreino::numero($campos['grupo'] ?? null, 1, 99999),
+                    'observacao' => RegistroTreino::texto($campos['observacao'] ?? null, 4000),
                 ]);
                 break;
             case 'item_substituir':
-                $e = self::id($p, 'exercicio_id');
-                $novo = $this->exercicio($e, $u);
-                if ($e !== (int)$x['exercicio_id']) {
-                    $this->db->atualizar('rotina_exercicio', $item, ['exercicio_id' => $e]);
-                    // A carga anterior e as metas incompatíveis não passam ao novo exercício.
-                    $limpar = ['carga_alvo' => null];
-                    foreach (RegistroTreino::METAS as $k => [$flag]) {
-                        if (empty($novo[$flag])) {
-                            $limpar[$k] = null;
-                        }
-                    }
-                    $this->db->limparMetas($item, array_keys($limpar));
+                $exercicioId = self::id($campos, 'exercicio_id');
+                $novoExercicio = $this->exercicio($exercicioId, $usuarioId);
+                if ($exercicioId === (int) $item['exercicio_id']) {
+                    break;
                 }
+                $this->db->atualizar('rotina_exercicio', $itemId, ['exercicio_id' => $exercicioId]);
+                $metasParaLimpar = [];
+                foreach (RegistroTreino::METAS as $campo => [$permissao]) {
+                    // Mesmo entre exercícios da mesma modalidade, a carga alvo precisa ser revista.
+                    if ($campo === 'carga_alvo' || empty($novoExercicio[$permissao])) {
+                        $metasParaLimpar[] = $campo;
+                    }
+                }
+                $this->db->limparMetas($itemId, $metasParaLimpar);
                 break;
             case 'item_remover':
-                $this->db->removerItemRotina($item);
+                $this->db->removerItemRotina($itemId);
                 break;
             case 'item_subir':
             case 'item_descer':
-                $this->db->mover('rotina_exercicio', 'rotina_id', $id, 'ordem', $x, $acao === 'item_subir');
+                $this->db->mover('rotina_exercicio', 'rotina_id', $rotinaId, 'ordem', $item, $acao === 'item_subir');
                 break;
             case 'serie_adicionar':
-                $this->db->anexar('rotina_serie', 'rotina_exercicio_id', $item, 'numero', RegistroTreino::metas($p, $x));
+                $this->db->anexar('rotina_serie', 'rotina_exercicio_id', $itemId, 'numero', RegistroTreino::metas($campos, $item));
                 break;
             default:
-                $s = self::id($p, 'serie_id');
-                $serie = $this->db->serieDoItem($s, $item, true)
-                    ?? throw new DomainException('Série não encontrada.', 404);
-                match ($acao) {
-                    'serie_salvar' => $this->db->atualizar('rotina_serie', $s, RegistroTreino::metas($p, $x)),
-                    'serie_remover' => $this->db->removerSerieRotina($s),
-                    'serie_duplicar' => $this->db->anexar('rotina_serie', 'rotina_exercicio_id', $item, 'numero', array_diff_key($serie, array_flip(['id', 'numero', 'rotina_exercicio_id']))),
-                    'serie_subir', 'serie_descer' => $this->db->mover('rotina_serie', 'rotina_exercicio_id', $item, 'numero', $serie, $acao === 'serie_subir'),
-                    default => throw new InvalidArgumentException('Ação inválida.'),
-                };
+                $this->editarSeriePlanejada($itemId, $item, $campos, $acao);
+        }
+    }
+
+    /** A rotina já está bloqueada. A consulta restringe a edição às séries do item escolhido. */
+    private function editarSeriePlanejada(int $itemId, array $item, array $campos, string $acao): void
+    {
+        $serieId = self::id($campos, 'serie_id');
+        $serie = $this->db->serieDoItem($serieId, $itemId, true)
+            ?? throw new DomainException('Série não encontrada.', 404);
+        switch ($acao) {
+            case 'serie_salvar':
+                $this->db->atualizar('rotina_serie', $serieId, RegistroTreino::metas($campos, $item));
+                break;
+            case 'serie_remover':
+                $this->db->removerSerieRotina($serieId);
+                break;
+            case 'serie_duplicar':
+                // O banco gera o ID e anexar atribui o item e a próxima posição.
+                unset($serie['id'], $serie['numero'], $serie['rotina_exercicio_id']);
+                $this->db->anexar('rotina_serie', 'rotina_exercicio_id', $itemId, 'numero', $serie);
+                break;
+            case 'serie_subir':
+            case 'serie_descer':
+                $this->db->mover('rotina_serie', 'rotina_exercicio_id', $itemId, 'numero', $serie, $acao === 'serie_subir');
+                break;
+            default:
+                throw new InvalidArgumentException('Ação inválida.');
         }
     }
 
@@ -280,22 +317,40 @@ final class TreinoService
             $nome = $rotina['nome'] ?? RegistroTreino::texto($p['nome'] ?? null, 150) ?? 'Treino livre';
             $treinoId = $this->db->iniciarTreino($u, $rotinaId, $nome);
             if ($rotinaId) {
-                // O treino guarda as metas da rotina como estavam no início da sessão.
-                $series = $this->db->series($rotinaId, true);
-                foreach ($this->db->itens($rotinaId, true) as $exercicioPlanejado) {
-                    $itemTreinoId = $this->db->inserir('treino_exercicio', ['treino_id' => $treinoId, 'nome_snapshot' => $exercicioPlanejado['nome']] + array_intersect_key($exercicioPlanejado, array_flip(['exercicio_id', 'ordem', 'descanso_segundos', 'grupo', 'observacao'])));
-                    foreach ($series[$exercicioPlanejado['id']] ?? [] as $seriePlanejada) {
-                        $this->db->inserir('serie', [
-                            'treino_exercicio_id' => $itemTreinoId,
-                            'numero' => $seriePlanejada['numero'],
-                            'tipo' => $seriePlanejada['tipo'],
-                            'metas' => json_encode(RegistroTreino::metas(['tipo' => isset(RegistroTreino::TIPOS[$seriePlanejada['tipo'] ?? '']) ? $seriePlanejada['tipo'] : 'normal'] + $seriePlanejada, $exercicioPlanejado), JSON_THROW_ON_ERROR)
-                        ]);
-                    }
-                }
+                $this->copiarRotinaParaTreino($rotinaId, $treinoId);
             }
             return $treinoId;
         });
+    }
+
+    /** Copia o planejamento na transação de abertura. Edições futuras da rotina só afetam os próximos treinos. */
+    private function copiarRotinaParaTreino(int $rotinaId, int $treinoId): void
+    {
+        $seriesPorItem = $this->db->series($rotinaId, true);
+        foreach ($this->db->itens($rotinaId, true) as $item) {
+            $camposPlanejados = array_intersect_key($item, array_flip([
+                'exercicio_id', 'ordem', 'descanso_segundos', 'grupo', 'observacao',
+            ]));
+            $itemTreinoId = $this->db->inserir('treino_exercicio', [
+                'treino_id' => $treinoId,
+                'nome_snapshot' => $item['nome'],
+            ] + $camposPlanejados);
+
+            foreach ($seriesPorItem[$item['id']] ?? [] as $serie) {
+                // A cópia mantém o tipo original. Metas antigas sem um tipo reconhecido usam a validação da série normal.
+                $camposDasMetas = $serie;
+                if (!isset(RegistroTreino::TIPOS[$serie['tipo'] ?? ''])) {
+                    $camposDasMetas['tipo'] = 'normal';
+                }
+                $metas = RegistroTreino::metas($camposDasMetas, $item);
+                $this->db->inserir('serie', [
+                    'treino_exercicio_id' => $itemTreinoId,
+                    'numero' => $serie['numero'],
+                    'tipo' => $serie['tipo'],
+                    'metas' => json_encode($metas, JSON_THROW_ON_ERROR),
+                ]);
+            }
+        }
     }
 
     /**
@@ -314,9 +369,9 @@ final class TreinoService
     {
         $id = self::id($p, 'treino_id');
         $descansoIniciado = $this->db->transacao(function () use ($u, $p, $acao, $id): ?int {
-            $t = $this->db->treino($id, $u, true) ?? throw new DomainException('Treino não encontrado.', 404);
+            $sessaoSalva = $this->db->treino($id, $u, true) ?? throw new DomainException('Treino não encontrado.', 404);
             // O objeto de domínio decide quais transições o estado admite. Só depois o repositório atualiza o banco.
-            $treino = new Treino($t['status']);
+            $treino = new Treino($sessaoSalva['status']);
             $status = $treino->status();
             if (!$treino->autorizar($acao)) {
                 return null;
@@ -324,7 +379,7 @@ final class TreinoService
             switch ($acao) {
                 case 'finalizar':
                     $treino->finalizar($this->db->possuiSerieConcluida($id));
-                    $this->db->finalizarTreino($id, RegistroTreino::texto($p['observacao'] ?? $t['observacao'], 4000));
+                    $this->db->finalizarTreino($id, RegistroTreino::texto($p['observacao'] ?? $sessaoSalva['observacao'], 4000));
                     break;
                 case 'cancelar':
                     $this->db->cancelarTreino($id);
@@ -368,34 +423,35 @@ final class TreinoService
      * Distingue edição, rascunho e nova série e a chave do formulário evita inserção dupla. Uma nova
      * conclusão pode iniciar o descanso do exercício.
      *
-     * @param int $id Identificador do registro consultado ou alterado.
-     * @param int $item Identificador da ocorrência do exercício na rotina ou sessão.
-     * @param array $x Dados do exercício ou série já localizados no banco.
-     * @param array $p Campos de entrada identificados pelo nome no formulário ou na URL.
+     * @param int $treinoId Identificador do registro consultado ou alterado.
+     * @param int $itemId Identificador da ocorrência do exercício na rotina ou sessão.
+     * @param array $exercicio Dados do exercício ou série já localizados no banco.
+     * @param array $campos Campos de entrada identificados pelo nome no formulário ou na URL.
      * @param string $status Estado persistido da sessão.
      * @return int|null Duração iniciada automaticamente na conclusão da série.
      * @throws InvalidArgumentException Estado inválido.
      * @throws DomainException Rascunhos exigem séries pendentes em treino ativo.
      */
-    private function salvarSerie(int $id, int $item, array $x, array $p, string $status): ?int
+    private function salvarSerie(int $treinoId, int $itemId, array $exercicio, array $campos, string $status): ?int
     {
-        $s = RegistroTreino::numero($p['serie_id'] ?? null, 1, 2147483647);
-        $estado = $p['estado'] ?? 'concluida';
+        $serieId = RegistroTreino::numero($campos['serie_id'] ?? null, 1, 2147483647);
+        $estado = $campos['estado'] ?? 'concluida';
         if (!in_array($estado, ['pendente', 'concluida', 'ignorada'], true)) {
             throw new InvalidArgumentException('Estado inválido.');
         }
-        if (($p['modo'] ?? null) === 'rascunho' && (!$s || $estado !== 'pendente' || $status !== 'em_andamento')) {
+        $rascunho = ($campos['modo'] ?? null) === 'rascunho';
+        if ($rascunho && (!$serieId || $estado !== 'pendente' || $status !== 'em_andamento')) {
             throw new DomainException('Rascunhos exigem séries pendentes em treino ativo.', 409);
         }
-        $dados = RegistroTreino::execucao($p, $x, $estado);
-        if ($s) {
-            $antiga = $this->db->serieDoItem($s, $item)
+        $dados = RegistroTreino::execucao($campos, $exercicio, $estado);
+        if ($serieId) {
+            $antiga = $this->db->serieDoItem($serieId, $itemId)
                 ?? throw new DomainException('Série não encontrada.', 404);
-            if (($p['modo'] ?? null) === 'rascunho' && ($antiga['concluida'] || $antiga['ignorada'])) {
+            if ($rascunho && ($antiga['concluida'] || $antiga['ignorada'])) {
                 throw new DomainException('O estado da série mudou. Reabra o treino para atualizar.', 409);
             }
-            $this->db->atualizar('serie', $s, $dados);
-            if ($status === 'concluido' && !$dados['concluida'] && !$this->db->possuiSerieConcluida($id)) {
+            $this->db->atualizar('serie', $serieId, $dados);
+            if ($status === 'concluido' && !$dados['concluida'] && !$this->db->possuiSerieConcluida($treinoId)) {
                 throw new DomainException('Mantenha uma série concluída ou exclua o treino do histórico.', 409);
             }
             // Editar uma série já concluída não reinicia o descanso. O cronômetro depende da passagem para concluída.
@@ -404,20 +460,20 @@ final class TreinoService
             if ($status !== 'em_andamento') {
                 throw new DomainException('Edite uma série existente.', 409);
             }
-            $chave = $p['chave'] ?? null;
+            $chave = $campos['chave'] ?? null;
             if (!is_string($chave) || !preg_match('/^[a-f0-9]{32}$/D', $chave)) {
                 throw new InvalidArgumentException('Identificador da requisição inválido.');
             }
             // A chave evita inserir novamente uma série enviada pela mesma requisição.
-            if ($this->db->seriePorChave($item, $chave)) {
+            if ($this->db->seriePorChave($itemId, $chave)) {
                 return null;
             }
-            $this->db->anexar('serie', 'treino_exercicio_id', $item, 'numero', $dados + ['chave' => $chave]);
+            $this->db->anexar('serie', 'treino_exercicio_id', $itemId, 'numero', $dados + ['chave' => $chave]);
             $novaConclusao = true;
         }
-        if ($status === 'em_andamento' && $dados['concluida'] && $novaConclusao && $x['descanso_segundos']) {
-            $duracao = (int) $x['descanso_segundos'];
-            $this->db->descanso($id, $duracao);
+        if ($status === 'em_andamento' && $dados['concluida'] && $novaConclusao && $exercicio['descanso_segundos']) {
+            $duracao = (int) $exercicio['descanso_segundos'];
+            $this->db->descanso($treinoId, $duracao);
             return $duracao;
         }
         return null;

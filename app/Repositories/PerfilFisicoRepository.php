@@ -87,11 +87,19 @@ final class PerfilFisicoRepository
             unset($dados['data_nascimento']);
             // Lista fechada: nunca usa nomes de colunas enviados pelo navegador.
             $campos = ['genero', 'objetivo', 'experiencia', 'frequencia_semanal', 'biografia', 'altura_cm', 'tempo_treinamento_meses', 'disponibilidade', 'ambiente_preferido'];
-            $valores = array_map(static fn ($c) => $dados[$c], $campos);
-            $colunas = implode(',', $campos);
-            $params = implode(',', array_fill(0, count($campos), '?'));
-            $atualizar = implode(',', array_map(static fn ($c) => "$c=VALUES($c)", $campos));
-            $this->consultar("INSERT INTO perfil (usuario_id,$colunas) VALUES (?,$params) ON DUPLICATE KEY UPDATE $atualizar", [$usuario, ...$valores]);
+            $valores = [$usuario];
+            $atribuicoes = [];
+            foreach ($campos as $campo) {
+                $valores[] = $dados[$campo];
+                $atribuicoes[] = "$campo = VALUES($campo)";
+            }
+            $colunas = implode(', ', $campos);
+            $marcadores = implode(', ', array_fill(0, count($valores), '?'));
+            $atualizacoes = implode(', ', $atribuicoes);
+            $this->consultar("
+                INSERT INTO perfil (usuario_id, $colunas) VALUES ($marcadores)
+                ON DUPLICATE KEY UPDATE $atualizacoes
+            ", $valores);
         });
     }
 
@@ -105,24 +113,42 @@ final class PerfilFisicoRepository
      */
     public function historico(int $usuario, ?string $inicio = null, ?int $id = null): array
     {
-        $rows = $this->consultar(
-            'SELECT a.id,a.profissional_id,a.avaliado_em,a.observacao,m.tipo,m.valor,m.unidade
-            FROM avaliacao a LEFT JOIN medida m ON m.avaliacao_id=a.id AND m.usuario_id=a.usuario_id
-            WHERE a.usuario_id=?' . ($inicio !== null ? ' AND a.avaliado_em>=?' : '') . ($id !== null ? ' AND a.id=?' : '') . ' ORDER BY a.avaliado_em DESC,a.id DESC,m.id',
-            array_values(array_filter([$usuario, $inicio, $id], static fn ($v) => $v !== null))
-        )->fetchAll();
+        // O LEFT JOIN mantém a avaliação mesmo quando ela ainda não tem medidas.
+        $sql = 'SELECT avaliacao.id, avaliacao.profissional_id, avaliacao.avaliado_em, avaliacao.observacao,
+                       medida.tipo, medida.valor, medida.unidade
+                FROM avaliacao
+                LEFT JOIN medida ON medida.avaliacao_id = avaliacao.id AND medida.usuario_id = avaliacao.usuario_id
+                WHERE avaliacao.usuario_id = ?';
+        $parametros = [$usuario];
+        if ($inicio !== null) {
+            $sql .= ' AND avaliacao.avaliado_em >= ?';
+            $parametros[] = $inicio;
+        }
+        if ($id !== null) {
+            $sql .= ' AND avaliacao.id = ?';
+            $parametros[] = $id;
+        }
+        $sql .= ' ORDER BY avaliacao.avaliado_em DESC, avaliacao.id DESC, medida.id';
+        $linhas = $this->consultar($sql, $parametros)->fetchAll();
+
         $avaliacoes = [];
-        foreach ($rows as $r) {
-            $id = $r['id'];
-            // O JOIN repete a avaliação para cada medida. O ID agrupa todas as medições em uma entrada do histórico.
-            $avaliacoes[$id] ??= ['id' => $id, 'profissional_id' => $r['profissional_id'], 'avaliado_em' => substr($r['avaliado_em'], 0, 10), 'observacao' => $r['observacao'], 'medidas' => []];
-            $definicao = PerfilFisicoConstantes::MEDIDAS[$r['tipo'] ?? ''] ?? null;
-            if ($definicao !== null && $r['unidade'] === $definicao[1]) {
-                $avaliacoes[$id]['medidas'][$r['tipo']] = (float)$r['valor'];
+        foreach ($linhas as $linha) {
+            $avaliacaoId = $linha['id'];
+            // Cada medida ocupa uma linha do resultado, mas pertence à mesma entrada do histórico.
+            $avaliacoes[$avaliacaoId] ??= [
+                'id' => $avaliacaoId,
+                'profissional_id' => $linha['profissional_id'],
+                'avaliado_em' => substr($linha['avaliado_em'], 0, 10),
+                'observacao' => $linha['observacao'],
+                'medidas' => [],
+            ];
+            $definicao = PerfilFisicoConstantes::MEDIDAS[$linha['tipo'] ?? ''] ?? null;
+            if ($definicao !== null && $linha['unidade'] === $definicao[1]) {
+                $avaliacoes[$avaliacaoId]['medidas'][$linha['tipo']] = (float) $linha['valor'];
             }
         }
-        foreach ($avaliacoes as &$a) {
-            $a['medidas'] += PerfilFisicoService::composicao($a['medidas']);
+        foreach ($avaliacoes as $avaliacaoId => $avaliacao) {
+            $avaliacoes[$avaliacaoId]['medidas'] += PerfilFisicoService::composicao($avaliacao['medidas']);
         }
         return array_values($avaliacoes);
     }

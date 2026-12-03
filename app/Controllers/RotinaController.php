@@ -106,13 +106,13 @@ final class RotinaController
      *
      * Confere a sessão e o token antes de entregar os dados do formulário ao serviço.
      *
-     * @param callable(int):(string|array{url:string,descansoIniciado?:int}) $fn Devolve o destino e, na sessão, os dados da ação.
+     * @param callable(int):(string|array{url:string,descansoIniciado?:int}) $operacao Devolve o destino e, na sessão, os dados da ação.
      * @param string $voltar URL local para retornar após uma falha.
      * @param bool $serie Habilita os fragmentos HTML da série na resposta JSON.
      */
-    private function post(callable $fn, string $voltar, bool $serie = false): void
+    private function post(callable $operacao, string $voltar, bool $serie = false): void
     {
-        $u = $this->usuario();
+        $usuarioId = $this->usuario();
         $token = $_POST['csrf_token'] ?? null;
         if (!is_string($token) || !Csrf::validarToken($token)) {
             $this->erro(403, 'Requisição inválida. Reabra a página e tente novamente.', $voltar);
@@ -120,18 +120,10 @@ final class RotinaController
         }
         try {
             // O callback recebe o ID da sessão. Nas ações de treino, treinos() fornece o serviço separadamente.
-            $resultado = $fn($u);
+            $resultado = $operacao($usuarioId);
             $resposta = is_array($resultado) ? $resultado : ['url' => $resultado];
             if (($_SERVER['HTTP_ACCEPT'] ?? '') === 'application/json') {
-                header('Content-Type: application/json; charset=utf-8');
-                $id = (int) filter_input(INPUT_POST, 'treino_id', FILTER_VALIDATE_INT);
-                $atualizado = $id ? $this->repo()->treino($id, $u) : null;
-                // O JavaScript usa a URL e o prazo de descanso como referência; apenas a gravação de série precisa de novo HTML.
-                $resposta['descanso'] = $atualizado['descanso'] ?? null;
-                if ($serie && $atualizado && ($_POST['modo'] ?? null) !== 'rascunho') {
-                    $resposta += $this->fragmentosSerie($atualizado, $u);
-                }
-                echo json_encode($resposta, JSON_THROW_ON_ERROR);
+                $this->enviarRespostaJson($resposta, $usuarioId, $serie);
                 return;
             }
             header('Location: ' . $resposta['url'], true, 303);
@@ -145,33 +137,53 @@ final class RotinaController
         }
     }
 
+    /** O rascunho confirma a gravação. O envio explícito da série também devolve os cartões atualizados. */
+    private function enviarRespostaJson(array $resposta, int $usuarioId, bool $incluirSerie): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $treinoId = (int) filter_input(INPUT_POST, 'treino_id', FILTER_VALIDATE_INT);
+        $treino = $treinoId ? $this->repo()->treino($treinoId, $usuarioId) : null;
+        $resposta['descanso'] = $treino['descanso'] ?? null;
+        if ($incluirSerie && $treino && ($_POST['modo'] ?? null) !== 'rascunho') {
+            $resposta += $this->fragmentosSerie($treino, $usuarioId);
+        }
+        echo json_encode($resposta, JSON_THROW_ON_ERROR);
+    }
+
     /**
      * Recarrega o item salvo e renderiza os formulários de série em memória para atualizar somente a
      * parte alterada no navegador.
      *
      * @param array $treino Sessão já verificada e recarregada após a gravação da série.
-     * @param int $u ID da conta proprietária dos dados.
+     * @param int $usuarioId ID da conta proprietária dos dados.
      * @return array{serie?:string,novaSerie?:string}
      */
-    private function fragmentosSerie(array $treino, int $u): array
+    private function fragmentosSerie(array $treino, int $usuarioId): array
     {
         $id = (int) $treino['id'];
         $ativo = $treino['status'] === 'em_andamento';
         $editavel = $ativo || $treino['status'] === 'concluido';
         $db = $this->repo();
-        $item = TreinoService::id($_POST, 'item_id');
-        $x = $db->itens($id, false, $item)[0] ?? null;
-        $serie = filter_input(INPUT_POST, 'serie_id', FILTER_VALIDATE_INT) ?: 0;
+        $itemId = TreinoService::id($_POST, 'item_id');
+        // O template compartilhado recebe o item em $x e a série em $s.
+        $x = $db->itens($id, false, $itemId)[0] ?? null;
         if (!$x) {
             return [];
         }
-        $s = $serie
-            ? $db->um('SELECT * FROM serie WHERE id=? AND treino_exercicio_id=?', [$serie, $item])
-            : $db->um('SELECT * FROM serie WHERE chave=? AND treino_exercicio_id=?', [$_POST['chave'], $item]);
+        $serieId = filter_input(INPUT_POST, 'serie_id', FILTER_VALIDATE_INT) ?: 0;
+        if ($serieId) {
+            $s = $db->serieDoItem($serieId, $itemId);
+        } else {
+            $s = $db->um('SELECT * FROM serie WHERE chave = ? AND treino_exercicio_id = ?', [$_POST['chave'], $itemId]);
+        }
         if (!$s) {
             return [];
         }
-        $anterior = $ativo && (!$serie || (!$s['concluida'] && !$s['ignorada'])) ? $db->anterior($u, $id) : [];
+        $seriePendente = !$s['concluida'] && !$s['ignorada'];
+        $anterior = [];
+        if ($ativo && (!$serieId || $seriePendente)) {
+            $anterior = $db->anterior($usuarioId, $id);
+        }
         $anterioresPorNumero = array_column($anterior[$x['exercicio_id']] ?? [], null, 'numero');
         require __DIR__ . '/../Views/treinos/campos.php';
         require __DIR__ . '/../Views/treinos/resumo_serie.php';
@@ -179,9 +191,9 @@ final class RotinaController
         require __DIR__ . '/../Views/treinos/serie.php';
         // A resposta reaproveita o mesmo cartão da página inicial para manter regras de edição e escape de HTML.
         $resposta = ['serie' => ob_get_clean()];
-        if (!$serie && $ativo) {
+        if (!$serieId && $ativo) {
             // Um reenvio pode devolver uma série que já não é a última do exercício.
-            $proximoNumero = 1 + (int)$db->consultar('SELECT MAX(numero) FROM serie WHERE treino_exercicio_id=?', [$item])->fetchColumn();
+            $proximoNumero = 1 + (int) $db->consultar('SELECT MAX(numero) FROM serie WHERE treino_exercicio_id=?', [$itemId])->fetchColumn();
             $s = [];
             ob_start();
             require __DIR__ . '/../Views/treinos/serie.php';
@@ -224,12 +236,7 @@ final class RotinaController
             return;
         }
         $arquivadas = (bool) $this->get('arquivadas');
-        $rotinas = $db->todos('SELECT r.id, r.nome, r.dia_semana, r.ativa,
-            COUNT(DISTINCT x.id) AS exercicios, COUNT(s.id) AS series
-            FROM rotina r LEFT JOIN rotina_exercicio x ON x.rotina_id=r.id
-            LEFT JOIN rotina_serie s ON s.rotina_exercicio_id=x.id
-            WHERE r.usuario_id=? AND r.modelo_profissional=? AND r.ativa=?
-            GROUP BY r.id ORDER BY COALESCE(r.dia_semana,8),r.id DESC', [$u, (int) $modelo, (int) !$arquivadas]);
+        $rotinas = $db->listarRotinas($u, $modelo, !$arquivadas);
         $pessoais = $modelo && !$arquivadas
             ? $db->todos('SELECT id,nome FROM rotina WHERE usuario_id=? AND modelo_profissional=0 ORDER BY nome,id', [$u]) : [];
         $ativo = $modelo ? null : $db->ativo($u);

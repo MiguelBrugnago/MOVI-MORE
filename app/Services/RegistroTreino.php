@@ -73,20 +73,23 @@ final class RegistroTreino
      */
     public static function metas(array $post, array $registro): array
     {
-        $out = [];
+        $metas = [];
         // O tipo de registro do catálogo decide quais metas o exercício admite, mesmo que o formulário envie outros campos.
-        foreach (self::METAS as $key => [$flag,, $min, $max, $dec]) {
-            $out[$key] = empty($registro[$flag]) ? null : self::numero($post[$key] ?? null, $min, $max, $dec);
+        foreach (self::METAS as $campo => [$permissao, , $minimo, $maximo, $casasDecimais]) {
+            $metas[$campo] = null;
+            if (!empty($registro[$permissao])) {
+                $metas[$campo] = self::numero($post[$campo] ?? null, $minimo, $maximo, $casasDecimais);
+            }
         }
         // Com apenas um limite informado, a faixa de repetições fica com um valor único.
-        $out['repeticoes_max'] ??= $out['repeticoes_min'];
-        $out['repeticoes_min'] ??= $out['repeticoes_max'];
-        if ($out['repeticoes_max'] < $out['repeticoes_min']) {
+        $metas['repeticoes_max'] ??= $metas['repeticoes_min'];
+        $metas['repeticoes_min'] ??= $metas['repeticoes_max'];
+        if ($metas['repeticoes_max'] < $metas['repeticoes_min']) {
             throw new InvalidArgumentException('A faixa de repetições está invertida.');
         }
-        $out['rir_alvo'] = self::numero($post['rir_alvo'] ?? null, 0, 20);
-        $out['tipo'] = self::tipo($post['tipo'] ?? 'normal');
-        return $out;
+        $metas['rir_alvo'] = self::numero($post['rir_alvo'] ?? null, 0, 20);
+        $metas['tipo'] = self::tipo($post['tipo'] ?? 'normal');
+        return $metas;
     }
 
     /**
@@ -101,6 +104,7 @@ final class RegistroTreino
      */
     public static function execucao(array $post, array $registro, string $estado): array
     {
-        return (new SerieExecutada($post, $registro, $estado))->paraPersistencia();
+        $serie = new SerieExecutada($post, $registro, $estado);
+        return $serie->paraPersistencia();
     }
 }
