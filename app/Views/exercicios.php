@@ -16,63 +16,190 @@ $opcoesAtivas = array_filter(array_intersect_key($filtros, $filtrosDeSelecao)) |
 ?>
 
 <section class="biblioteca-exercicios" aria-labelledby="titulo-biblioteca-exercicios">
-    <h1 id="titulo-biblioteca-exercicios">Biblioteca de exercícios</h1>
+    
+<?php
+$urlFiltro = static function (array $alteracoes) use ($filtros): string {
+    return '/exercicios?' . http_build_query(
+        array_merge($filtros, $alteracoes, ['pagina' => 1])
+    );
+};
+?>
 
-    <form method="get" class="filtros">
-        <label>
-            Buscar por nome
-            <input
-                type="search"
-                name="q"
-                maxlength="150"
-                value="<?= $escapar($filtros['q']) ?>"
-                placeholder="Nome em português ou inglês"
-            >
+<header class="biblioteca-topo">
+    <span class="biblioteca-identidade">MOVI+ / EXERCÍCIOS</span>
+
+    <h1 id="titulo-biblioteca-exercicios">
+        Biblioteca de exercícios
+    </h1>
+
+    <p>Encontre os movimentos ideais para seu treino.</p>
+</header>
+
+<form method="get" class="filtros biblioteca-busca">
+
+    <div class="biblioteca-barra-pesquisa">
+
+        <label class="biblioteca-input-busca">
+
+            <svg viewBox="0 0 24 24" width="22" height="22"
+                 fill="none" stroke="currentColor"
+                 stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"/>
+                <path d="m16 16 5 5"/>
+            </svg>
+
+            <input type="search"
+                   name="q"
+                   aria-label="Buscar exercício por nome"
+                   maxlength="150"
+                   value="<?= $escapar($filtros['q']) ?>"
+                   placeholder="Buscar por nome...">
+
         </label>
 
-        <details class="catalogo-filtros"<?= $opcoesAtivas ? ' open' : '' ?>>
-            <summary>Filtros e ordenação</summary>
-            <div class="treino-campos">
-                <?php foreach ($filtrosDeSelecao as $campoFiltro => $rotuloFiltro): ?>
-                    <label>
-                        <?= $escapar($rotuloFiltro) ?>
-                        <select name="<?= $escapar($campoFiltro) ?>">
-                            <option value="">Todos</option>
-                            <?php foreach ($opcoes[$campoFiltro] as $opcaoFiltro): ?>
-                                <option
-                                    value="<?= $escapar($opcaoFiltro['id']) ?>"
-                                    <?= (string) $opcaoFiltro['id'] === $filtros[$campoFiltro] ? 'selected' : '' ?>
-                                >
-                                    <?= $escapar($opcaoFiltro['nome']) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </label>
-                <?php endforeach; ?>
+        <button type="submit">Buscar</button>
 
-                <label class="biblioteca-filtro-favoritos">
-                    <input type="checkbox" name="favoritos" value="1" <?= $filtros['favoritos'] === '1' ? 'checked' : '' ?>>
-                    Somente favoritos
-                </label>
+    </div>
+
+    <details class="catalogo-filtros biblioteca-filtros-avancados"
+             <?= $opcoesAtivas ? 'open' : '' ?>>
+
+        <summary>Filtros avançados e ordenação</summary>
+
+        <div class="treino-campos">
+
+            <?php foreach ($filtrosDeSelecao as $campoFiltro => $rotuloFiltro): ?>
 
                 <label>
-                    Ordenar
-                    <select name="ordem">
-                        <option value="az">Nome A–Z</option>
-                        <option value="za" <?= $filtros['ordem'] === 'za' ? 'selected' : '' ?>>Nome Z–A</option>
+                    <?= $escapar($rotuloFiltro) ?>
+
+                    <select name="<?= $escapar($campoFiltro) ?>">
+
+                        <option value="">Todos</option>
+
+                        <?php foreach ($opcoes[$campoFiltro] as $opcaoFiltro): ?>
+
+                            <option
+                                value="<?= $escapar($opcaoFiltro['id']) ?>"
+                                <?= (string) $opcaoFiltro['id'] === $filtros[$campoFiltro] ? 'selected' : '' ?>>
+
+                                <?= $escapar($opcaoFiltro['nome']) ?>
+
+                            </option>
+
+                        <?php endforeach; ?>
+
                     </select>
                 </label>
-            </div>
-        </details>
-        <div class="treino-acoes">
-            <button type="submit">Buscar</button>
-            <?php if ($opcoesAtivas || $filtros['q'] !== ''): ?><a href="/exercicios">Limpar filtros</a><?php endif ?>
+
+            <?php endforeach; ?>
+
+            <label>
+                Ordenar
+
+                <select name="ordem">
+                    <option value="az">Nome A–Z</option>
+                    <option value="za"
+                        <?= $filtros['ordem'] === 'za' ? 'selected' : '' ?>>
+                        Nome Z–A
+                    </option>
+                </select>
+            </label>
+
+            <label class="biblioteca-filtro-favoritos">
+
+                <input type="checkbox"
+                       name="favoritos"
+                       value="1"
+                       <?= $filtros['favoritos'] === '1' ? 'checked' : '' ?>>
+
+                Somente favoritos
+
+            </label>
+
         </div>
-    </form>
+
+        <button type="submit">Aplicar filtros</button>
+
+    </details>
+
+    <?php if ($opcoesAtivas || $filtros['q'] !== ''): ?>
+        <a class="biblioteca-limpar" href="/exercicios">
+            Limpar todos os filtros
+        </a>
+    <?php endif; ?>
+
+</form>
+
+<section class="biblioteca-filtros-rapidos">
+
+    <div class="biblioteca-categorias-topo">
+
+        <h2>Grupos musculares</h2>
+
+        <a class="biblioteca-chip <?= $filtros['favoritos'] === '1' ? 'chip-ativo' : '' ?>"
+           href="<?= $escapar($urlFiltro([
+               'favoritos' => $filtros['favoritos'] === '1' ? '' : '1'
+           ])) ?>">
+
+            <?= $filtros['favoritos'] === '1' ? '♥' : '♡' ?>
+            Favoritos
+
+        </a>
+
+    </div>
+
+    <nav class="biblioteca-categorias"
+         aria-label="Filtrar por grupo muscular">
+
+        <a class="biblioteca-chip <?= $filtros['grupo'] === '' ? 'chip-ativo' : '' ?>"
+           href="<?= $escapar($urlFiltro(['grupo' => ''])) ?>"
+           <?= $filtros['grupo'] === '' ? 'aria-current="true"' : '' ?>>
+
+            Todos
+
+        </a>
+
+        <?php foreach ($opcoes['grupo'] as $grupo): ?>
+
+            <?php $ativo = (string) $grupo['id'] === $filtros['grupo']; ?>
+
+            <a class="biblioteca-chip <?= $ativo ? 'chip-ativo' : '' ?>"
+               href="<?= $escapar($urlFiltro(['grupo' => $grupo['id']])) ?>"
+               <?= $ativo ? 'aria-current="true"' : '' ?>>
+
+                <?= $escapar($grupo['nome']) ?>
+
+            </a>
+
+        <?php endforeach; ?>
+
+    </nav>
+
+</section>
+
+<div class="biblioteca-resultados">
+
+    <span>
+        <strong><?= (int) $resultado['total'] ?></strong>
+
+        <?= $resultado['total'] === 1
+            ? 'exercício encontrado'
+            : 'exercícios encontrados' ?>
+    </span>
 
     <?php if ($resultado['total']): ?>
-        <p><?= (int) $resultado['total'] ?> <?= $resultado['total'] === 1 ? 'exercício encontrado' : 'exercícios encontrados' ?> · Página <?= (int) $resultado['pagina'] ?> de <?= (int) $resultado['paginas'] ?></p>
-    <?php endif ?>
+
+        <span>
+            Página <?= (int) $resultado['pagina'] ?>
+            de <?= (int) $resultado['paginas'] ?>
+        </span>
+
+    <?php endif; ?>
+
+</div>
+
+
 
     
 <div class="catalogo catalogo-moderno">

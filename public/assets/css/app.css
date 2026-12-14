@@ -1109,3 +1109,203 @@ nav li a { display: inline-block; padding: 10px 8px; }
         width: 100%;
     }
 }
+
+
+/* ===================================
+   MOVI+ - Pesquisa e filtros V2
+   =================================== */
+
+.biblioteca-topo {
+    margin-bottom: 26px;
+}
+
+.biblioteca-identidade {
+    color: var(--movi-verde);
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+}
+
+.biblioteca-topo h1 {
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    margin: 8px 0;
+}
+
+.biblioteca-topo p {
+    color: var(--movi-texto-secundario);
+    margin: 0;
+}
+
+.biblioteca-exercicios .filtros.biblioteca-busca {
+    max-width: none;
+    padding: 20px;
+    gap: 16px;
+    background: var(--movi-fundo-painel);
+    border: 1px solid var(--movi-borda);
+    border-radius: 16px;
+}
+
+.biblioteca-barra-pesquisa {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+    gap: 12px;
+}
+
+.biblioteca-input-busca {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 0 14px;
+    border: 1px solid var(--movi-contorno);
+    border-radius: 10px;
+    background: var(--movi-fundo-campo);
+    color: var(--movi-texto-secundario);
+}
+
+.biblioteca-input-busca svg {
+    flex-shrink: 0;
+}
+
+.biblioteca-input-busca input {
+    min-height: 50px;
+    padding: 8px 0;
+    border: none;
+    background: transparent;
+}
+
+.biblioteca-input-busca:focus-within {
+    outline: 2px solid var(--movi-verde);
+}
+
+.biblioteca-input-busca input:focus-visible {
+    outline: none;
+}
+
+.biblioteca-barra-pesquisa button {
+    border-radius: 10px;
+    padding-inline: 22px;
+}
+
+.biblioteca-filtros-avancados {
+    padding-top: 8px;
+    border-top: 1px solid var(--movi-borda);
+}
+
+.biblioteca-filtros-avancados summary {
+    color: var(--movi-verde);
+    font-size: .9rem;
+}
+
+.biblioteca-filtros-avancados button {
+    margin-top: 8px;
+}
+
+.biblioteca-limpar {
+    width: fit-content;
+    font-size: .85rem;
+}
+
+.biblioteca-filtros-rapidos {
+    display: grid;
+    gap: 12px;
+    margin: 24px 0;
+}
+
+.biblioteca-categorias-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.biblioteca-categorias-topo h2 {
+    font-size: 1rem;
+    margin: 0;
+}
+
+.biblioteca-categorias {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 4px;
+}
+
+.biblioteca-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 15px;
+    border: 1px solid var(--movi-borda);
+    border-radius: 30px;
+    background: var(--movi-fundo-cartao);
+    color: var(--movi-texto-secundario);
+    text-decoration: none;
+    font-size: .85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background .2s, color .2s;
+}
+
+.biblioteca-chip:hover {
+    color: var(--movi-verde);
+    border-color: var(--movi-verde);
+}
+
+.biblioteca-chip.chip-ativo {
+    background: var(--movi-verde);
+    color: var(--movi-sobre-verde);
+    border-color: var(--movi-verde);
+}
+
+.biblioteca-resultados {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px 0;
+    margin-bottom: 14px;
+    border-top: 1px solid var(--movi-borda);
+    color: var(--movi-texto-secundario);
+    font-size: .85rem;
+}
+
+.biblioteca-resultados strong {
+    color: var(--movi-verde);
+}
+
+@media (max-width: 600px) {
+
+    .biblioteca-exercicios .filtros.biblioteca-busca {
+        padding: 12px;
+    }
+
+    .biblioteca-barra-pesquisa {
+        gap: 8px;
+    }
+
+    .biblioteca-barra-pesquisa button {
+        padding-inline: 12px;
+    }
+
+    .biblioteca-categorias {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 10px;
+        scrollbar-width: thin;
+    }
+
+    .biblioteca-chip {
+        flex-shrink: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .biblioteca-chip {
+        transition: none;
+    }
+}
