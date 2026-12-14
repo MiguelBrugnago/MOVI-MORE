@@ -74,19 +74,47 @@ $opcoesAtivas = array_filter(array_intersect_key($filtros, $filtrosDeSelecao)) |
         <p><?= (int) $resultado['total'] ?> <?= $resultado['total'] === 1 ? 'exercício encontrado' : 'exercícios encontrados' ?> · Página <?= (int) $resultado['pagina'] ?> de <?= (int) $resultado['paginas'] ?></p>
     <?php endif ?>
 
-    <div class="catalogo">
-        <?php foreach ($resultado['itens'] as $exercicio): ?>
-            <article>
-                <h2>
-                    <a href="/exercicios/ver?id=<?= (int) $exercicio['id'] ?>">
-                        <?= $escapar($exercicio['nome']) ?>
-                    </a>
-                </h2>
-                <p><?= $escapar($exercicio['grupo']) ?> · <?= $escapar($exercicio['equipamento']) ?></p>
-                <p><?= $escapar($exercicio['registro']) ?> · <?= $escapar($exercicio['modalidade']) ?></p>
-            </article>
-        <?php endforeach; ?>
-    </div>
+    
+<div class="catalogo catalogo-moderno">
+    <?php foreach ($resultado['itens'] as $exercicio): ?>
+        <article class="exercicio-card">
+
+            <div class="exercicio-card-imagem">
+                <svg viewBox="0 0 24 24" width="48" height="48"
+                     fill="none" stroke="currentColor"
+                     stroke-width="1.5" stroke-linecap="round"
+                     aria-hidden="true">
+                    <path d="M2 10v4 M6 6v12 M6 12h12 M18 6v12 M22 10v4"/>
+                </svg>
+            </div>
+
+            <div class="exercicio-card-conteudo">
+
+                <span class="exercicio-card-grupo">
+                    <?= $escapar($exercicio['grupo']) ?>
+                </span>
+
+                <h2><?= $escapar($exercicio['nome']) ?></h2>
+
+                <p><?= $escapar($exercicio['equipamento']) ?></p>
+
+                <p><?= $escapar($exercicio['registro']) ?></p>
+
+                <span class="exercicio-card-modalidade">
+                    <?= $escapar($exercicio['modalidade']) ?>
+                </span>
+
+                <a class="exercicio-card-botao"
+                   href="/exercicios/ver?id=<?= (int) $exercicio['id'] ?>">
+                    Ver exercício →
+                </a>
+
+            </div>
+
+        </article>
+    <?php endforeach; ?>
+</div>
+
 
     <?php if (!$resultado['total']): ?>
         <p><?= $opcoesAtivas || $filtros['q'] !== '' ? 'Nenhum exercício corresponde à busca. Tente outro nome ou ajuste os filtros.' : 'Nenhum exercício disponível na biblioteca.' ?></p>
