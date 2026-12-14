@@ -1385,3 +1385,54 @@ nav li a { display: inline-block; padding: 10px 8px; }
         align-self: stretch;
     }
 }
+
+
+/* ===================================
+   MOVI+ - Favoritos nos cards
+   =================================== */
+
+.exercicio-card-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.exercicio-favorito-form {
+    display: flex;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.exercicio-favorito-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: var(--movi-fundo-cartao);
+    color: var(--movi-texto-secundario);
+    border: 1px solid var(--movi-borda);
+    border-radius: 50%;
+    transition: background .2s, color .2s;
+}
+
+.exercicio-favorito-btn:hover {
+    background: var(--movi-acento-suave);
+    color: var(--movi-verde);
+    border-color: var(--movi-verde);
+}
+
+.exercicio-favorito-btn.favorito-ativo {
+    color: var(--movi-verde);
+    background: var(--movi-acento-suave);
+    border-color: var(--movi-verde);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .exercicio-favorito-btn {
+        transition: none;
+    }
+}

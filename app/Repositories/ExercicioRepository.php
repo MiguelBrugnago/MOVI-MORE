@@ -104,7 +104,8 @@ final class ExercicioRepository
         $pagina = min($paginas, max(1, $filtros['pagina']));
         $offset = ($pagina - 1) * 24;
         $ordem = $filtros['ordem'] === 'za' ? 'DESC' : 'ASC';
-        $s = $this->pdo->prepare($this->select() . ' WHERE ' . $condicao . " ORDER BY e.nome $ordem,e.id LIMIT 24 OFFSET $offset");
+        $s = $this->pdo->prepare($this->select(true) . ' WHERE ' . $condicao . " ORDER BY e.nome $ordem,e.id LIMIT 24 OFFSET $offset");
+        $params['usuario_favorito'] = $usuarioId;
         $s->execute($params);
         return ['itens' => $s->fetchAll(), 'total' => $total, 'pagina' => $pagina, 'paginas' => $paginas];
     }
@@ -115,10 +116,33 @@ final class ExercicioRepository
      *
      * @return string
      */
-    private function select(): string
+    
+private function select(bool $incluirFavorito = false): string
     {
-        return 'SELECT e.*,g.nome AS grupo,eq.nome AS equipamento,tr.nome AS registro,tr.usa_repeticoes,tr.usa_carga,tr.usa_duracao,tr.usa_distancia,tr.natureza_carga FROM exercicio e LEFT JOIN grupo_muscular g ON g.id=e.grupo_muscular_id LEFT JOIN equipamento eq ON eq.id=e.equipamento_id LEFT JOIN tipo_registro tr ON tr.id=e.tipo_registro_id';
+    // Verifica se o exercício está nos favoritos do usuário.
+    $favorito = $incluirFavorito
+        ? 'EXISTS (
+            SELECT 1 FROM exercicio_favorito f
+            WHERE f.exercicio_id = e.id
+            AND f.usuario_id = :usuario_favorito
+          ) AS favorito, '
+        : '';
+
+    return 'SELECT e.*, ' . $favorito . '
+        g.nome AS grupo,
+        eq.nome AS equipamento,
+        tr.nome AS registro,
+        tr.usa_repeticoes,
+        tr.usa_carga,
+        tr.usa_duracao,
+        tr.usa_distancia,
+        tr.natureza_carga
+        FROM exercicio e
+        LEFT JOIN grupo_muscular g ON g.id=e.grupo_muscular_id
+        LEFT JOIN equipamento eq ON eq.id=e.equipamento_id
+        LEFT JOIN tipo_registro tr ON tr.id=e.tipo_registro_id';
     }
+
 
     /**
      * Procura o exercício ativo pelo ID respeitando o acesso a registros públicos ou da própria conta.
