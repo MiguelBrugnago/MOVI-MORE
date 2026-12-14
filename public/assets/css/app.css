@@ -1309,3 +1309,79 @@ nav li a { display: inline-block; padding: 10px 8px; }
         transition: none;
     }
 }
+
+
+/* ===================================
+   MOVI+ - Visualização lista e grade
+   =================================== */
+
+.biblioteca-visualizacao {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.biblioteca-visualizacao button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--movi-fundo-cartao);
+    border: 1px solid var(--movi-borda);
+    color: var(--movi-texto-secundario);
+    border-radius: 8px;
+}
+
+.biblioteca-visualizacao button:hover,
+.biblioteca-visualizacao button.visualizacao-ativa {
+    background: var(--movi-acento-suave);
+    color: var(--movi-verde);
+    border-color: var(--movi-verde);
+}
+
+/* Ativado pelo JavaScript */
+
+.biblioteca-exercicios .catalogo-moderno.modo-lista {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
+.biblioteca-exercicios .catalogo-moderno.modo-lista article {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr);
+    align-items: stretch;
+}
+
+.modo-lista .exercicio-card-imagem {
+    min-height: 100%;
+}
+
+.modo-lista .exercicio-card-conteudo {
+    padding: 16px;
+    gap: 6px;
+}
+
+.modo-lista .exercicio-card-botao {
+    align-self: flex-end;
+    margin-top: 8px;
+}
+
+@media (max-width: 600px) {
+
+    .biblioteca-exercicios .catalogo-moderno.modo-lista article {
+        grid-template-columns: 75px minmax(0, 1fr);
+    }
+
+    .modo-lista .exercicio-card-imagem svg {
+        width: 32px;
+        height: 32px;
+    }
+
+    .modo-lista .exercicio-card-conteudo {
+        padding: 12px;
+    }
+
+    .modo-lista .exercicio-card-botao {
+        align-self: stretch;
+    }
+}

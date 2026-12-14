@@ -201,6 +201,43 @@ $urlFiltro = static function (array $alteracoes) use ($filtros): string {
 
 
 
+<div class="biblioteca-visualizacao"
+     role="group"
+     aria-label="Modo de visualização"
+     hidden>
+
+    <button type="button"
+            data-visualizacao="grade"
+            aria-pressed="true"
+            class="visualizacao-ativa">
+
+        <svg viewBox="0 0 24 24" width="20" height="20"
+             fill="none" stroke="currentColor"
+             stroke-width="2" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/>
+        </svg>
+
+        Grade
+    </button>
+
+    <button type="button"
+            data-visualizacao="lista"
+            aria-pressed="false">
+
+        <svg viewBox="0 0 24 24" width="20" height="20"
+             fill="none" stroke="currentColor"
+             stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16 M4 12h16 M4 18h16"/>
+        </svg>
+
+        Lista
+    </button>
+
+</div>
+
     
 <div class="catalogo catalogo-moderno">
     <?php foreach ($resultado['itens'] as $exercicio): ?>
@@ -262,3 +299,6 @@ $urlFiltro = static function (array $alteracoes) use ($filtros): string {
         </nav>
     <?php endif ?>
 </section>
+
+<!-- Conectando o JS da biblioteca de exercícios -->
+<script src="/assets/js/biblioteca.js" defer></script>
