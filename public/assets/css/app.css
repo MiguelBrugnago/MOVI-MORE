@@ -780,3 +780,659 @@ nav li a { display: inline-block; padding: 10px 8px; }
     .biblioteca-exercicios .catalogo article { grid-template-columns: 1.4fr 1fr 1fr; }
     .seletor-exercicios .catalogo article { grid-template-columns: 1.4fr 1fr auto; }
 }
+
+
+/* ===================================
+   MOVI+ - Biblioteca de exercícios V2
+   =================================== */
+
+.biblioteca-exercicios .catalogo-moderno {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+    gap: 18px;
+    border: none;
+}
+
+.biblioteca-exercicios .catalogo-moderno article {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--movi-borda);
+    border-radius: 16px;
+    background: var(--movi-fundo-painel);
+    transition: transform .2s, border-color .2s;
+}
+
+.biblioteca-exercicios .exercicio-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--movi-verde);
+}
+
+.exercicio-card-imagem {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 130px;
+    background: linear-gradient(
+        135deg,
+        #14291b,
+        #191919
+    );
+    color: var(--movi-verde);
+}
+
+.exercicio-card-conteudo {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 10px;
+    padding: 18px;
+}
+
+.exercicio-card-grupo {
+    color: var(--movi-verde);
+    font-size: .8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.biblioteca-exercicios .catalogo-moderno h2 {
+    color: var(--movi-texto);
+    font-size: 1.05rem;
+    line-height: 1.4;
+    margin: 0;
+}
+
+.biblioteca-exercicios .exercicio-card p {
+    margin: 0;
+    font-size: .85rem;
+    color: var(--movi-texto-secundario);
+}
+
+.exercicio-card-modalidade {
+    align-self: flex-start;
+    padding: 5px 10px;
+    background: var(--movi-hover);
+    border-radius: 6px;
+    font-size: .75rem;
+    text-transform: capitalize;
+    color: var(--movi-texto-secundario);
+}
+
+.biblioteca-exercicios .exercicio-card-botao {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-top: auto;
+    min-height: 44px;
+    padding: 10px;
+    background: var(--movi-acento-suave);
+    color: var(--movi-verde);
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.biblioteca-exercicios .exercicio-card-botao:hover {
+    background: var(--movi-verde);
+    color: var(--movi-sobre-verde);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .biblioteca-exercicios .exercicio-card {
+        transition: none;
+    }
+
+    .biblioteca-exercicios .exercicio-card:hover {
+        transform: none;
+    }
+}
+
+
+/* ===================================
+   MOVI+ - Detalhes do exercício V2
+   =================================== */
+
+.detalhes-moderno {
+    display: grid;
+    gap: 22px;
+    width: 100%;
+}
+
+.detalhe-voltar {
+    width: fit-content;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.detalhe-cabecalho {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 26px;
+    border: 1px solid var(--movi-borda);
+    border-radius: 18px;
+    background: linear-gradient(
+        120deg,
+        var(--movi-acento-suave),
+        var(--movi-fundo-painel) 70%
+    );
+}
+
+.detalhe-grupo {
+    color: var(--movi-verde);
+    font-size: .8rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.detalhe-cabecalho h1 {
+    margin: 8px 0;
+    font-size: clamp(1.5rem, 3vw, 2.2rem);
+}
+
+.detalhe-subtitulo {
+    margin: 0;
+    color: var(--movi-texto-secundario);
+}
+
+.detalhe-favorito {
+    margin: 0;
+}
+
+.detalhe-favorito button {
+    background: var(--movi-fundo-cartao);
+    border-color: var(--movi-contorno);
+    color: var(--movi-verde);
+    border-radius: 10px;
+}
+
+.detalhe-favorito button:hover,
+.detalhe-favorito button.favorito-ativo {
+    background: var(--movi-verde);
+    border-color: var(--movi-verde);
+    color: var(--movi-sobre-verde);
+}
+
+.detalhe-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.detalhe-painel {
+    min-width: 0;
+    padding: 24px;
+    background: var(--movi-fundo-painel);
+    border: 1px solid var(--movi-borda);
+    border-radius: 16px;
+}
+
+.detalhe-painel h2 {
+    margin: 0 0 18px;
+    font-size: 1.15rem;
+}
+
+.detalhe-painel p {
+    color: var(--movi-texto-secundario);
+    line-height: 1.7;
+}
+
+.detalhe-sem-midia {
+    min-height: 230px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 20px;
+    text-align: center;
+    border-radius: 12px;
+    margin-bottom: 22px;
+    background: linear-gradient(
+        135deg,
+        #14291b,
+        var(--movi-fundo-cartao)
+    );
+    color: var(--movi-verde);
+}
+
+.detalhe-sem-midia small {
+    color: var(--movi-texto-secundario);
+}
+
+.detalhe-midia {
+    width: 100%;
+    max-width: 100%;
+    max-height: 400px;
+    object-fit: contain;
+    border-radius: 12px;
+    margin: 0 0 22px;
+}
+
+.detalhe-ficha {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0;
+    margin: 0;
+}
+
+.detalhe-ficha dt,
+.detalhe-ficha dd {
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--movi-borda);
+    margin: 0;
+}
+
+.detalhe-ficha dt {
+    color: var(--movi-texto-secundario);
+    font-size: .85rem;
+}
+
+.detalhe-ficha dd {
+    color: var(--movi-texto);
+    font-size: .9rem;
+    font-weight: 550;
+}
+
+.detalhe-musculos {
+    display: grid;
+    gap: 10px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.detalhe-musculos li {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 14px;
+    border-radius: 10px;
+    background: var(--movi-fundo-cartao);
+    border-left: 3px solid var(--movi-contorno);
+}
+
+.detalhe-musculos small {
+    color: var(--movi-texto-secundario);
+    text-transform: uppercase;
+    font-size: .72rem;
+    letter-spacing: .06em;
+}
+
+.detalhe-musculos li.musculo-primario {
+    background: var(--movi-acento-suave);
+    border-left-color: var(--movi-verde);
+}
+
+.detalhe-musculos .musculo-primario small {
+    color: var(--movi-verde);
+}
+
+.detalhe-painel form {
+    max-width: none;
+}
+
+.detalhe-orientacoes {
+    grid-column: 1 / -1;
+    border-left: 3px solid var(--movi-verde);
+}
+
+@media (min-width: 768px) {
+    .detalhe-grid {
+        grid-template-columns:
+            minmax(0, 1.15fr) minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    .detalhe-cabecalho,
+    .detalhe-painel {
+        padding: 18px;
+    }
+
+    .detalhe-favorito {
+        width: 100%;
+    }
+
+    .detalhe-favorito button {
+        width: 100%;
+    }
+}
+
+
+/* ===================================
+   MOVI+ - Pesquisa e filtros V2
+   =================================== */
+
+.biblioteca-topo {
+    margin-bottom: 26px;
+}
+
+.biblioteca-identidade {
+    color: var(--movi-verde);
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+}
+
+.biblioteca-topo h1 {
+    font-size: clamp(1.6rem, 3vw, 2.2rem);
+    margin: 8px 0;
+}
+
+.biblioteca-topo p {
+    color: var(--movi-texto-secundario);
+    margin: 0;
+}
+
+.biblioteca-exercicios .filtros.biblioteca-busca {
+    max-width: none;
+    padding: 20px;
+    gap: 16px;
+    background: var(--movi-fundo-painel);
+    border: 1px solid var(--movi-borda);
+    border-radius: 16px;
+}
+
+.biblioteca-barra-pesquisa {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+    gap: 12px;
+}
+
+.biblioteca-input-busca {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 0 14px;
+    border: 1px solid var(--movi-contorno);
+    border-radius: 10px;
+    background: var(--movi-fundo-campo);
+    color: var(--movi-texto-secundario);
+}
+
+.biblioteca-input-busca svg {
+    flex-shrink: 0;
+}
+
+.biblioteca-input-busca input {
+    min-height: 50px;
+    padding: 8px 0;
+    border: none;
+    background: transparent;
+}
+
+.biblioteca-input-busca:focus-within {
+    outline: 2px solid var(--movi-verde);
+}
+
+.biblioteca-input-busca input:focus-visible {
+    outline: none;
+}
+
+.biblioteca-barra-pesquisa button {
+    border-radius: 10px;
+    padding-inline: 22px;
+}
+
+.biblioteca-filtros-avancados {
+    padding-top: 8px;
+    border-top: 1px solid var(--movi-borda);
+}
+
+.biblioteca-filtros-avancados summary {
+    color: var(--movi-verde);
+    font-size: .9rem;
+}
+
+.biblioteca-filtros-avancados button {
+    margin-top: 8px;
+}
+
+.biblioteca-limpar {
+    width: fit-content;
+    font-size: .85rem;
+}
+
+.biblioteca-filtros-rapidos {
+    display: grid;
+    gap: 12px;
+    margin: 24px 0;
+}
+
+.biblioteca-categorias-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.biblioteca-categorias-topo h2 {
+    font-size: 1rem;
+    margin: 0;
+}
+
+.biblioteca-categorias {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 4px;
+}
+
+.biblioteca-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 15px;
+    border: 1px solid var(--movi-borda);
+    border-radius: 30px;
+    background: var(--movi-fundo-cartao);
+    color: var(--movi-texto-secundario);
+    text-decoration: none;
+    font-size: .85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background .2s, color .2s;
+}
+
+.biblioteca-chip:hover {
+    color: var(--movi-verde);
+    border-color: var(--movi-verde);
+}
+
+.biblioteca-chip.chip-ativo {
+    background: var(--movi-verde);
+    color: var(--movi-sobre-verde);
+    border-color: var(--movi-verde);
+}
+
+.biblioteca-resultados {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px 0;
+    margin-bottom: 14px;
+    border-top: 1px solid var(--movi-borda);
+    color: var(--movi-texto-secundario);
+    font-size: .85rem;
+}
+
+.biblioteca-resultados strong {
+    color: var(--movi-verde);
+}
+
+@media (max-width: 600px) {
+
+    .biblioteca-exercicios .filtros.biblioteca-busca {
+        padding: 12px;
+    }
+
+    .biblioteca-barra-pesquisa {
+        gap: 8px;
+    }
+
+    .biblioteca-barra-pesquisa button {
+        padding-inline: 12px;
+    }
+
+    .biblioteca-categorias {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 10px;
+        scrollbar-width: thin;
+    }
+
+    .biblioteca-chip {
+        flex-shrink: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .biblioteca-chip {
+        transition: none;
+    }
+}
+
+
+/* ===================================
+   MOVI+ - Visualização lista e grade
+   =================================== */
+
+.biblioteca-visualizacao {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.biblioteca-visualizacao button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--movi-fundo-cartao);
+    border: 1px solid var(--movi-borda);
+    color: var(--movi-texto-secundario);
+    border-radius: 8px;
+}
+
+.biblioteca-visualizacao button:hover,
+.biblioteca-visualizacao button.visualizacao-ativa {
+    background: var(--movi-acento-suave);
+    color: var(--movi-verde);
+    border-color: var(--movi-verde);
+}
+
+/* Ativado pelo JavaScript */
+
+.biblioteca-exercicios .catalogo-moderno.modo-lista {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
+.biblioteca-exercicios .catalogo-moderno.modo-lista article {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr);
+    align-items: stretch;
+}
+
+.modo-lista .exercicio-card-imagem {
+    min-height: 100%;
+}
+
+.modo-lista .exercicio-card-conteudo {
+    padding: 16px;
+    gap: 6px;
+}
+
+.modo-lista .exercicio-card-botao {
+    align-self: flex-end;
+    margin-top: 8px;
+}
+
+@media (max-width: 600px) {
+
+    .biblioteca-exercicios .catalogo-moderno.modo-lista article {
+        grid-template-columns: 75px minmax(0, 1fr);
+    }
+
+    .modo-lista .exercicio-card-imagem svg {
+        width: 32px;
+        height: 32px;
+    }
+
+    .modo-lista .exercicio-card-conteudo {
+        padding: 12px;
+    }
+
+    .modo-lista .exercicio-card-botao {
+        align-self: stretch;
+    }
+}
+
+
+/* ===================================
+   MOVI+ - Favoritos nos cards
+   =================================== */
+
+.exercicio-card-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.exercicio-favorito-form {
+    display: flex;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.exercicio-favorito-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: var(--movi-fundo-cartao);
+    color: var(--movi-texto-secundario);
+    border: 1px solid var(--movi-borda);
+    border-radius: 50%;
+    transition: background .2s, color .2s;
+}
+
+.exercicio-favorito-btn:hover {
+    background: var(--movi-acento-suave);
+    color: var(--movi-verde);
+    border-color: var(--movi-verde);
+}
+
+.exercicio-favorito-btn.favorito-ativo {
+    color: var(--movi-verde);
+    background: var(--movi-acento-suave);
+    border-color: var(--movi-verde);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .exercicio-favorito-btn {
+        transition: none;
+    }
+}

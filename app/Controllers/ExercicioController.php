@@ -33,7 +33,28 @@ final class ExercicioController
             return;
         }
         $repo->salvarFavorito($usuario, $id, $_POST['favorito'] === '1');
-        header('Location: /exercicios/ver?id=' . $id, true, 303);
+        
+// Retorna à biblioteca mantendo os filtros selecionados.
+    if (($_POST['origem'] ?? '') === 'biblioteca') {
+    $filtros = [];
+
+    $campos = [
+        'q', 'grupo', 'equipamento', 'modalidade',
+        'ambiente', 'favoritos', 'ordem', 'pagina'
+    ];
+
+    foreach ($campos as $campo) {
+        if (is_string($_POST[$campo] ?? null)) {
+            $filtros[$campo] = $_POST[$campo];
+        }
+    }
+
+    header('Location: /exercicios?' . http_build_query($filtros), true, 303);
+    return;
+}
+
+    header('Location: /exercicios/ver?id=' . $id, true, 303);
+
     }
 
     /**
