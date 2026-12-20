@@ -8,6 +8,14 @@ O MOVI+ é uma plataforma acadêmica para praticantes e profissionais de uma aca
 
 **Ciência da Computação · UNOESC · Prática IV · 2026**
 
+## Apresentação acadêmica
+
+Material utilizado na apresentação final do projeto MOVI+,
+desenvolvido para a disciplina de Prática IV do curso de
+Ciência da Computação da UNOESC Videira.
+
+[📄 Visualizar apresentação final (PDF)](docs/academico/09_APRESENTACAO_FINAL.pdf)
+
 ## Funcionalidades
 
 - Catálogo de exercícios com busca, favoritos e cadastro de exercícios próprios.
